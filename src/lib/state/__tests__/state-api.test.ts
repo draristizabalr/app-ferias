@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createAuthToken } from "@/lib/auth/jwt";
 import { createInitialState } from "@/lib/feria/defaults";
 
 type PrismaLike = { $disconnect(): Promise<void> };
@@ -14,10 +15,13 @@ type Handlers = {
 let tmp: string;
 let h: Handlers;
 let revision = "";
+let token = "";
+
+const authHeaders = () => ({ authorization: `Bearer ${token}` });
 
 const putHeaders = (extra: Record<string, string> = {}) => ({
   "content-type": "application/json",
-  authorization: "Bearer test-token",
+  ...authHeaders(),
   "if-match": revision,
   ...extra,
 });
@@ -41,7 +45,7 @@ const putState = async (payload: unknown) => {
 const RESET_BODY = { confirm: "RESET" };
 
 const postReset = (
-  headers: Record<string, string>,
+  headers: Record<string, string> = authHeaders(),
   body: unknown = RESET_BODY,
 ) =>
   h.resetRoute.POST(
@@ -52,13 +56,18 @@ const postReset = (
     }),
   );
 
-const getState = () => h.stateRoute.GET();
+const requestState = (headers: Record<string, string> = authHeaders()) =>
+  h.stateRoute.GET(
+    new Request("http://localhost/api/state", { method: "GET", headers }),
+  );
+
+const getState = () => requestState();
 
 beforeAll(async () => {
   tmp = mkdtempSync(path.join(tmpdir(), "feria-state-"));
   const url = `file:${path.join(tmp, "test.db")}`;
   process.env.DATABASE_URL = url;
-  process.env.FERIA_API_TOKEN = "test-token";
+  process.env.JWT_SECRET = "state-test-secret";
 
   const push = Bun.spawnSync({
     cmd: ["bunx", "prisma", "db", "push", "--skip-generate"],
@@ -76,6 +85,7 @@ beforeAll(async () => {
     import("@/app/api/state/reset/route"),
     import("@/lib/db"),
   ]);
+  token = createAuthToken("admin");
   h = {
     stateRoute,
     resetRoute,
@@ -91,6 +101,18 @@ afterAll(async () => {
 });
 
 describe("GET /api/state", () => {
+  it("exige JWT válido (401 sin Authorization)", async () => {
+    const cases: Record<string, string>[] = [
+      {},
+      { authorization: "Bearer token-invalido" },
+    ];
+    for (const headers of cases) {
+      const res = await requestState(headers);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "No autorizado" });
+    }
+  });
+
   it("inicializa la base con el estado semilla cuando está vacía", async () => {
     const res = await getState();
     expect(res.status).toBe(200);
@@ -213,7 +235,7 @@ describe("PUT /api/state", () => {
 
 describe("POST /api/state/reset", () => {
   it("restaura la base semilla y limpia las modificaciones", async () => {
-    const res = await postReset({ authorization: "Bearer test-token" });
+    const res = await postReset(authHeaders());
     expect(res.status).toBe(200);
     const fresh = await res.json();
     expect(fresh.masters).toHaveLength(84);
@@ -231,9 +253,15 @@ describe("protección de la API", () => {
     const json = { "content-type": "application/json" };
     const noAuth = await putRaw(body, { ...json, "if-match": revision });
     expect(noAuth.status).toBe(401);
+    const badAuth = await putRaw(body, {
+      ...json,
+      authorization: "Bearer token-invalido",
+      "if-match": revision,
+    });
+    expect(badAuth.status).toBe(401);
     const noIfMatch = await putRaw(body, {
       ...json,
-      authorization: "Bearer test-token",
+      ...authHeaders(),
     });
     expect(noIfMatch.status).toBe(428);
   });
@@ -249,13 +277,9 @@ describe("protección de la API", () => {
   });
 
   it("protege el reset con token y confirmación explícita", async () => {
-    const noConfirm = await postReset(
-      { authorization: "Bearer test-token" },
-      {},
-    );
-    expect([(await postReset({})).status, noConfirm.status]).toEqual([
-      401, 400,
-    ]);
+    const noConfirm = await postReset(authHeaders(), {});
+    const noAuth = await postReset({});
+    expect([noAuth.status, noConfirm.status]).toEqual([401, 400]);
     const persisted = await (await getState()).json();
     expect(persisted.masters).toHaveLength(84);
   });

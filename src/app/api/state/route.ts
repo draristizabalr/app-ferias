@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getState, requireToken, saveState } from "@/lib/state/repository";
+import { requireAuth } from "@/lib/auth/http";
+import { getState, saveState } from "@/lib/state/repository";
 import { parseFeriaState } from "@/lib/state/validation";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = requireAuth(request);
+  if ("response" in auth) return auth.response;
   const state = await getState(prisma);
   return NextResponse.json(state);
 }
 
 export async function PUT(request: Request) {
-  const denied = requireToken(request);
-  if (denied) return denied;
+  const auth = requireAuth(request);
+  if ("response" in auth) return auth.response;
   const ifMatch = request.headers.get("if-match");
   if (!ifMatch) {
     return NextResponse.json({ error: "Falta If-Match" }, { status: 428 });

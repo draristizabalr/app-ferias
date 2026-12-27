@@ -1,6 +1,4 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
 import { createInitialState } from "@/lib/feria/defaults";
 import type { FeriaState } from "@/lib/feria/types";
 
@@ -74,13 +72,4 @@ export async function resetState(db: PrismaClient): Promise<StoredState> {
   const saved = await saveState(db, createInitialState());
   if (!saved) throw new Error("No se pudo restaurar el estado");
   return saved;
-}
-
-export function requireToken(request: Request): NextResponse | null {
-  const expected = Buffer.from(process.env.FERIA_API_TOKEN ?? "");
-  const auth = request.headers.get("authorization") ?? "";
-  const provided = Buffer.from(auth.replace(/^Bearer /, ""));
-  const same = expected.length > 0 && expected.length === provided.length;
-  if (same && timingSafeEqual(expected, provided)) return null;
-  return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 }
