@@ -9,13 +9,21 @@ import type {
   ResolvedReq,
 } from "./types";
 
-export const getDatesInRange = (startDate: string, endDate?: string): string[] => {
+export const getDatesInRange = (
+  startDate: string,
+  endDate?: string,
+): string[] => {
   if (!startDate) return [];
   const end = endDate || startDate;
-  return FERIA_DATES.map((d) => d.date).filter((d) => d >= startDate && d <= end);
+  return FERIA_DATES.map((d) => d.date).filter(
+    (d) => d >= startDate && d <= end,
+  );
 };
 
-export const isReqInheritedByChild = (req: CatalogReq, parentType: string | null | undefined): boolean => {
+export const isReqInheritedByChild = (
+  req: CatalogReq,
+  parentType: string | null | undefined,
+): boolean => {
   if (parentType === "marco_funciones") {
     return req.scope === "padre" || req.scope === "hibrido";
   }
@@ -61,24 +69,57 @@ export const resolveReqState = (
         validTo: "",
         enlaceDoc: "",
       };
-      const covered = pData.estado === "aprobado"
-        ? checkDateCoverage(pData.validFrom, pData.validTo, ev.fecha, ev.fecha)
-        : true;
-      return { ...pData, inherited: true, override: false, coverageAlert: !covered };
+      const covered =
+        pData.estado === "aprobado"
+          ? checkDateCoverage(
+              pData.validFrom,
+              pData.validTo,
+              ev.fecha,
+              ev.fecha,
+            )
+          : true;
+      return {
+        ...pData,
+        inherited: true,
+        override: false,
+        coverageAlert: !covered,
+      };
     }
-    return { ...own, inherited: false, override: Boolean(own.override && inheritedByDefault), coverageAlert: false };
+    return {
+      ...own,
+      inherited: false,
+      override: Boolean(own.override && inheritedByDefault),
+      coverageAlert: false,
+    };
   }
   if (ev.tipo === "continuo") {
-    const covered = own.estado === "aprobado"
-      ? checkDateCoverage(own.validFrom, own.validTo, ev.startDate, ev.endDate)
-      : true;
-    return { ...own, inherited: false, override: false, coverageAlert: !covered };
+    const covered =
+      own.estado === "aprobado"
+        ? checkDateCoverage(
+            own.validFrom,
+            own.validTo,
+            ev.startDate,
+            ev.endDate,
+          )
+        : true;
+    return {
+      ...own,
+      inherited: false,
+      override: false,
+      coverageAlert: !covered,
+    };
   }
-  const covered = ev.tipo === "marco_funciones" || ev.tipo === "itinerante"
-    ? own.estado === "aprobado"
-      ? checkDateCoverage(own.validFrom, own.validTo, ev.startDate, ev.endDate)
-      : true
-    : true;
+  const covered =
+    ev.tipo === "marco_funciones" || ev.tipo === "itinerante"
+      ? own.estado === "aprobado"
+        ? checkDateCoverage(
+            own.validFrom,
+            own.validTo,
+            ev.startDate,
+            ev.endDate,
+          )
+        : true
+      : true;
   return { ...own, inherited: false, override: false, coverageAlert: !covered };
 };
 
@@ -110,7 +151,10 @@ export const computeMetrics = (
   let coverageAlerts = 0;
   catalog.forEach((req) => {
     if (!req.activo) return;
-    if (!parentEv && (ev.tipo === "marco_funciones" || ev.tipo === "itinerante")) {
+    if (
+      !parentEv &&
+      (ev.tipo === "marco_funciones" || ev.tipo === "itinerante")
+    ) {
       if (!isReqInheritedByChild(req, ev.tipo)) return;
     }
     const res = resolveReqState(ev, req, parentEv);
@@ -128,7 +172,10 @@ export const computeMetrics = (
       } else {
         pendientes++;
       }
-      if (req.critical && (res.estado === "pendiente" || res.estado === "observaciones")) {
+      if (
+        req.critical &&
+        (res.estado === "pendiente" || res.estado === "observaciones")
+      ) {
         bloqueosCriticos++;
       }
     }
@@ -140,13 +187,21 @@ export const computeMetrics = (
       else if (creq.estado === "en_tramite") enTramite++;
       else if (creq.estado === "observaciones") observaciones++;
       else pendientes++;
-      if (creq.critical && (creq.estado === "pendiente" || creq.estado === "observaciones")) {
+      if (
+        creq.critical &&
+        (creq.estado === "pendiente" || creq.estado === "observaciones")
+      ) {
         bloqueosCriticos++;
       }
     }
   });
-  const porcentaje = aplicables === 0 ? 100 : Math.round((aprobados / aplicables) * 100);
-  const apto = aplicables > 0 && aprobados === aplicables && coverageAlerts === 0 && bloqueosCriticos === 0;
+  const porcentaje =
+    aplicables === 0 ? 100 : Math.round((aprobados / aplicables) * 100);
+  const apto =
+    aplicables > 0 &&
+    aprobados === aplicables &&
+    coverageAlerts === 0 &&
+    bloqueosCriticos === 0;
   return {
     aplicables,
     aprobados,
@@ -172,11 +227,17 @@ export const makeReqs = (
   catalog.forEach((c) => {
     if (!c.activo) return;
     const aplicaPerfil = c.perfilesDefault.includes(perfilId);
-    let estado: EstadoKey | "pendiente" = aplicaPerfil ? "pendiente" : "na";
-    if (onlyParentScopeForType && !isReqInheritedByChild(c, onlyParentScopeForType)) {
+    let estado: EstadoKey = aplicaPerfil ? "pendiente" : "na";
+    if (
+      onlyParentScopeForType &&
+      !isReqInheritedByChild(c, onlyParentScopeForType)
+    ) {
       estado = "na";
     }
-    if (onlyChildScopeForType && isReqInheritedByChild(c, onlyChildScopeForType)) {
+    if (
+      onlyChildScopeForType &&
+      isReqInheritedByChild(c, onlyChildScopeForType)
+    ) {
       estado = "na";
     }
     reqs[c.id] = {

@@ -1,8 +1,10 @@
 export type Scope = "padre" | "hijo" | "hibrido";
 
-export type EstadoKey = "pendiente" | "en_tramite" | "observaciones" | "aprobado" | "na";
+export type EstadoKey =
+  "pendiente" | "en_tramite" | "observaciones" | "aprobado" | "na";
 
-export type ExpedienteTipo = "continuo" | "marco_funciones" | "itinerante" | "unico";
+export type ExpedienteTipo =
+  "continuo" | "marco_funciones" | "itinerante" | "unico";
 
 export interface FeriaDate {
   date: string;
@@ -54,7 +56,7 @@ export interface CatalogReq {
 }
 
 export interface ReqData {
-  estado: string;
+  estado: EstadoKey;
   nota: string;
   validFrom: string;
   validTo: string;
@@ -72,7 +74,7 @@ export interface CustomReq {
   id: string;
   name: string;
   critical: boolean;
-  estado: string;
+  estado: EstadoKey;
   nota: string;
 }
 

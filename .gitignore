@@ -6,3 +6,4 @@ out/
 *.db-journal
 dev.db
 .env
+tsconfig.tsbuildinfo
