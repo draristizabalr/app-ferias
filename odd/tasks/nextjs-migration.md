@@ -16,12 +16,13 @@ Feature: portar la SPA single-file (React 18 vendorizado + Tailwind CDN + `local
 
 ## Tasks
 
-- T1 · S1,S2,S3,S4 · inline · scaffold Next.js 16 + TS estricto + Tailwind 3 + Prisma SQLite + repo git
-- T2 · S5,S3 · inline · extraer dominio puro (`constants`, `logic`, `seed`) a `src/lib/feria` con tipos y tests de equivalencia contra el HTML legado
-- T3 · S2,S5 · inline · schema Prisma + API `/api/state` (GET/PUT) y `/api/state/reset` (POST) con validación y tests
-- T4 · S4,S5 · inline · portar componente `App` a TSX, conectar persistencia a la API, retirar vendor/localStorage
-- T5 · S5,S6 · inline · verificación en navegador real, README y commits por unidad de trabajo
-- T6 · S7,S8 · inline · migrar toolchain a Bun (bun install/lock, `bun test`, `bun lint`, `bun fmt`)
+- [x] T1 · S1,S2,S3,S4 · inline · scaffold Next.js 16 + TS estricto + Tailwind + Prisma SQLite + repo git — commit `5b589f1`
+- [x] T2 · S5,S3 · inline · dominio puro (`constants`, `logic`, `seed`) en `src/lib/feria` con tipos y tests de equivalencia — commit `b34e045`
+- [x] T3 · S2,S5 · inline · schema Prisma + API `/api/state` (GET/PUT) y `/api/state/reset` (POST) con validación zod y tests — commit `7a1a4c6`
+- [x] T4 · S4,S5 · inline · `FeriaApp.tsx` portado a TSX, página server component, persistencia por API, retiro de `index.html`/`vendor/` — commit `ecd3a57`
+- [x] T5 · S5,S6 · inline · verificación en navegador real, README y commits por unidad — este documento
+- [x] T6 · S7,S8 · inline · toolchain Bun (`bun.lock`, `bun test`, `bun lint`, `bun fmt`) — commit `b34e045`
+- [x] T7 · S9 · inline · Tailwind 4.3.5 CSS-first — commit `ed6b321`
 
 ## Log
 
@@ -33,4 +34,7 @@ Feature: portar la SPA single-file (React 18 vendorizado + Tailwind CDN + `local
 - L6: Oráculo de equivalencia ejecutado sobre el bundle legado (líneas 774–1521 de `index.html`): catálogo 21 ítems (sha256 80095b5e…), 84 maestros / 78 hijos (31 continuo, 7 marco, 5 itinerante, 41 único), KPIs {aptos:0, conBloqueantes:145, alertasVigencia:0, externos:5}, hash de métricas b1370836… — encapsulado en `src/lib/feria/__tests__/domain.test.ts`.
 - L7: Bun instalado en `/home/zulacop/.bun/bin/bun` (v1.5.0), fuera del PATH del shell; se invoca con PATH explícito. `bun lint` y `bun fmt` existen nativos. `bun --bun next build` y `bun test` verificados.
 - L9: «también estoy viendo que estás usando tailwind 3 y realmente la última versión de Tailwind es la 4.3» → migrado a tailwindcss 4.3.5 + @tailwindcss/postcss, `tailwind.config.ts` eliminado, tema en `globals.css`.
+- L10: Límite de rebanada: la implementación ocupa 5 commits de unidad (`5b589f1`, `b34e045`, `ed6b321`, `7a1a4c6`, `ecd3a57`); el total supera las ~400 líneas por incluir la extracción mecánica del bundle legado (se conserva la SPA original en `main` como oráculo). Entrega: rama `feat/nextjs-migracion`, sin push ni PR (decisión del usuario).
+- L11: Verificación observada — `bun test`: 18 pass / 0 fail (66 expects); `bun lint`: 0 problemas en 20 archivos; `bun fmt --check`: 25 archivos formateados; `bunx tsc --noEmit`: 0 errores; `bun --bun next build`: OK (rutas `/` ƒ, `/api/state` ƒ, `/api/state/reset` ƒ); `bun --bun next dev -p 3101`: HTTP 200. Navegador headless (blood-browser-local) sobre `next start -p 3100`: render con KPIs 84/78/0/145/0/5 iguales al oráculo, captura de pantalla con estilos Tailwind 4 aplicados; cambio de estado del decreto en la UI → `GET /api/state` devolvió `decreto.estado="firmado"` en SQLite → recarga SSR mostró «Decreto Horarios: Firmado / En trámite de publicación»; `POST /api/state/reset` restauró la semilla (`espera`, 84 maestros).
+- L12: Riesgos residuales y próximos pasos: sin autenticación (la API queda abierta en local); estado persistido como documento JSON único en `FeriaState` (normalizar a tablas por entidad cuando haya escrituras concurrentes o usuarios); `FeriaApp.tsx` sigue siendo un componente monolítico con `React.createElement` (dividir por pestaña en un refactor posterior); sin push/PR (no autorizado).
 - L8: `.env` y `.env.example` bloqueados por la política de rutas sensibles del harness → `DATABASE_URL` se maneja por variable de entorno con fallback en scripts (`file:./dev.db`) y default en `src/lib/db.ts`.
