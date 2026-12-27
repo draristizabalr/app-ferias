@@ -1,0 +1,18 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model FeriaState {
+  id        String   @id @default("default")
+  catalog   String
+  masters   String
+  decreto   String
+  version   String   @default("v3_jerarquico")
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
