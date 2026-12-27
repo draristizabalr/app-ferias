@@ -3,8 +3,19 @@ import { DECRETO_ESTADOS, PERFIL_KEYS } from "@/lib/feria/constants";
 import type { FeriaState } from "@/lib/feria/types";
 
 const scopeSchema = z.enum(["padre", "hijo", "hibrido"]);
-const estadoSchema = z.enum(["pendiente", "en_tramite", "observaciones", "aprobado", "na"]);
-const tipoSchema = z.enum(["continuo", "marco_funciones", "itinerante", "unico"]);
+const estadoSchema = z.enum([
+  "pendiente",
+  "en_tramite",
+  "observaciones",
+  "aprobado",
+  "na",
+]);
+const tipoSchema = z.enum([
+  "continuo",
+  "marco_funciones",
+  "itinerante",
+  "unico",
+]);
 const perfilSchema = z.enum(PERFIL_KEYS as [string, ...string[]]);
 const decretoEstadoSchema = z.enum(
   DECRETO_ESTADOS.map((d) => d.key) as [string, ...string[]],
@@ -158,8 +169,7 @@ export const feriaStateSchema = z
   });
 
 export type ParseResult =
-  | { ok: true; state: FeriaState }
-  | { ok: false; issues: string[] };
+  { ok: true; state: FeriaState } | { ok: false; issues: string[] };
 
 export function parseFeriaState(payload: unknown): ParseResult {
   const parsed = feriaStateSchema.safeParse(payload);
@@ -168,6 +178,8 @@ export function parseFeriaState(payload: unknown): ParseResult {
   }
   return {
     ok: false,
-    issues: parsed.error.issues.map((issue) => `${issue.path.join(".") || "(raíz)"}: ${issue.message}`),
+    issues: parsed.error.issues.map(
+      (issue) => `${issue.path.join(".") || "(raíz)"}: ${issue.message}`,
+    ),
   };
 }

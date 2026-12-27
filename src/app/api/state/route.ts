@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getState, saveState } from "@/lib/state/repository";
+import { parseFeriaState } from "@/lib/state/validation";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const state = await getState(prisma);
+  return NextResponse.json(state);
+}
+
+export async function PUT(request: Request) {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+  }
+
+  const parsed = parseFeriaState(payload);
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: "Estado inválido", issues: parsed.issues },
+      { status: 400 },
+    );
+  }
+
+  const saved = await saveState(prisma, parsed.state);
+  return NextResponse.json(saved);
+}

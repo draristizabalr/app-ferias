@@ -35,7 +35,10 @@ export async function getState(db: PrismaClient): Promise<StoredState> {
   return resetState(db);
 }
 
-export async function saveState(db: PrismaClient, state: FeriaState): Promise<StoredState> {
+export async function saveState(
+  db: PrismaClient,
+  state: FeriaState,
+): Promise<StoredState> {
   const data = {
     catalog: JSON.stringify(state.catalog),
     masters: JSON.stringify(state.masters),
