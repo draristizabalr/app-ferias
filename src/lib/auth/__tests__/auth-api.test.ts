@@ -67,6 +67,25 @@ describe("POST /api/auth/login", () => {
     }
   });
 
+  it("falla cerrado en producción sin JWT_SECRET", async () => {
+    const token = createAuthToken("admin");
+    const previousNodeEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    delete process.env.JWT_SECRET;
+    try {
+      const res = await loginPost({ username: "admin", password: "E&M!cVV%" });
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({
+        error: "Autenticación no configurada",
+      });
+      expect(verifyAuthToken(token)).toBeNull();
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        previousNodeEnv;
+      process.env.JWT_SECRET = "route-test-secret";
+    }
+  });
+
   it("rechaza JSON inválido y campos faltantes con 400", async () => {
     const malformed = await loginPost("{esto no es json");
     expect(malformed.status).toBe(400);
@@ -96,6 +115,31 @@ describe("GET /api/auth/me", () => {
     const body = await res.json();
     expect(body.user).toEqual({ username: "admin", role: "ADMIN" });
     expect(typeof body.expiresAt).toBe("string");
+  });
+
+  it("rechaza JWT con payload manipulado o firma alterada en la ruta", async () => {
+    const token = createAuthToken("admin");
+    const [header, payload, signature] = token.split(".");
+    const forged = Buffer.from(
+      JSON.stringify({
+        sub: "admin",
+        username: "admin",
+        role: "ADMIN",
+        iss: "app-ferias",
+        iat: 1,
+        exp: 4_000_000_000,
+      }),
+    ).toString("base64url");
+    const flipped =
+      signature.slice(0, -1) + (signature.endsWith("A") ? "B" : "A");
+    for (const tampered of [
+      `${header}.${forged}.${signature}`,
+      `${header}.${payload}.${flipped}`,
+    ]) {
+      const res = await meGet({ authorization: `Bearer ${tampered}` });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "No autorizado" });
+    }
   });
 
   it("responde 401 sin token o con token inválido", async () => {
