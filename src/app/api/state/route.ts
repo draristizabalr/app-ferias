@@ -33,7 +33,12 @@ export async function PUT(request: Request) {
     );
   }
 
-  const saved = await saveState(prisma, parsed.state, ifMatch);
+  const saved = await saveState(prisma, parsed.state, ifMatch).catch(
+    () => "error" as const,
+  );
+  if (saved === "error") {
+    return NextResponse.json({ error: "Error interno" }, { status: 500 });
+  }
   if (!saved) {
     return NextResponse.json(
       { error: "Conflicto de versión" },

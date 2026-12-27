@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createInitialState } from "@/lib/feria/defaults";
@@ -59,8 +59,14 @@ export async function saveState(
         })
       : await db.feriaState.create({ data: { id: STATE_ID, ...data } });
     return parseRow(row);
-  } catch {
-    return null;
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return null;
+    }
+    throw error;
   }
 }
 
