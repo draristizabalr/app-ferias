@@ -13,6 +13,7 @@ export default async function Home() {
         masters: state.masters,
         decreto: state.decreto,
       }}
+      initialRevision={state.updatedAt}
     />
   );
 }

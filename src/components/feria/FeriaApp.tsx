@@ -118,8 +118,10 @@ interface CrudModalState {
 
 export default function FeriaApp({
   initialState,
+  initialRevision,
 }: {
   initialState: FeriaState;
+  initialRevision: string;
 }) {
   const [catalog, setCatalog] = React.useState<CatalogReq[]>(
     () => initialState.catalog,
@@ -130,6 +132,8 @@ export default function FeriaApp({
   const [decreto, setDecreto] = React.useState<Decreto>(
     () => initialState.decreto,
   );
+  const revisionRef = React.useRef(initialRevision);
+  const [apiToken, setApiToken] = React.useState<string | null>(null);
 
   const [activeTab, setActiveTab] = React.useState("agenda");
   const [selectedDate, setSelectedDate] = React.useState("2027-01-09");
@@ -190,25 +194,52 @@ export default function FeriaApp({
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      const token =
+        apiToken ??
+        (typeof window === "undefined"
+          ? null
+          : window.sessionStorage.getItem("feria_api_token"));
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "If-Match": revisionRef.current,
+      };
+      if (token) headers.Authorization = `Bearer ${token}`;
       fetch("/api/state", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ catalog, masters, decreto }),
         signal: controller.signal,
       })
-        .then((res) => {
+        .then(async (res) => {
+          if (res.status === 401) {
+            const entered = window.prompt("Token de API (FERIA_API_TOKEN):");
+            if (entered) {
+              window.sessionStorage.setItem("feria_api_token", entered);
+              setApiToken(entered);
+            }
+            throw new Error("401");
+          }
+          if (res.status === 409) throw new Error("409");
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const saved = (await res.json()) as { updatedAt: string };
+          revisionRef.current = saved.updatedAt;
         })
         .catch((err) => {
           if (err instanceof Error && err.name === "AbortError") return;
-          showToast("No se pudo guardar en el servidor.", "error");
+          const conflict = err instanceof Error && err.message === "409";
+          showToast(
+            conflict
+              ? "Otro cliente guardó cambios. Recargá la página."
+              : "No se pudo guardar en el servidor.",
+            "error",
+          );
         });
     }, 400);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [catalog, masters, decreto]);
+  }, [catalog, masters, decreto, apiToken]);
   const activeCatalog = React.useMemo(
     () => catalog.filter((c) => c.activo),
     [catalog],

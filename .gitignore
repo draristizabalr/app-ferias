@@ -7,3 +7,4 @@ out/
 dev.db
 .env
 tsconfig.tsbuildinfo
+.worktrees/

@@ -29,6 +29,19 @@ default; para apuntar a otra base exportá `DATABASE_URL`, por ejemplo:
 DATABASE_URL="file:/ruta/absoluta/feria.db" bun run db:setup
 ```
 
+### Token de API
+
+Las mutaciones (`PUT /api/state` y `POST /api/state/reset`) exigen
+`Authorization: Bearer <FERIA_API_TOKEN>`. Si la variable no está definida, la API
+**falla cerrada** (401) y no se puede modificar el estado.
+
+```bash
+FERIA_API_TOKEN="elegi-un-token-largo" bun run dev
+```
+
+El navegador pide el token la primera vez que guarda (401) y lo recuerda en
+`sessionStorage`; no se embebe en el bundle.
+
 ## Scripts
 
 | Script                | Qué hace                                              |
@@ -57,8 +70,8 @@ src/
     error.tsx            # boundary de errores (convención App Router)
     globals.css          # Tailwind 4 (tema CSS-first con @theme inline) + estilos base
     api/state/route.ts        # GET  -> estado actual (se auto-inicializa si está vacío)
-                              # PUT  -> valida (zod) y persiste el estado completo
-    api/state/reset/route.ts  # POST -> restaura la base semilla V13
+                              # PUT  -> Bearer + If-Match, valida (zod) y persiste
+    api/state/reset/route.ts  # POST -> Bearer + {"confirm":"RESET"}, restaura la semilla V13
   components/feria/
     FeriaApp.tsx         # componente cliente con toda la UI y la lógica de interacción
   lib/
@@ -79,14 +92,19 @@ src/
 1. `GET /` (server component) lee el estado desde SQLite vía Prisma y lo serializa como
    prop inicial de `FeriaApp` (SSR, sin parpadeo).
 2. Cada interacción del usuario actualiza el estado en memoria del cliente; un efecto
-   con debounce de 400 ms envía `PUT /api/state` con `{ catalog, masters, decreto }`.
-3. `PUT /api/state` valida el payload completo con zod (estados dentro del ciclo
-   permitido, ids de catálogo y maestros únicos, `parentId` de hijos coherente) y
-   persiste en SQLite. Un payload inválido devuelve `400` con `{ error, issues }` y no
-   toca la base.
+   con debounce de 400 ms envía `PUT /api/state` con `{ catalog, masters, decreto }`,
+   `Authorization: Bearer <token>` e `If-Match: <updatedAt>` (la revisión leída en SSR o
+   devuelta por el último guardado).
+3. `PUT /api/state` exige token (401 si falta o no coincide), exige `If-Match` (428) y
+   valida el payload completo con zod (estados dentro del ciclo permitido, ids de
+   catálogo y maestros únicos, `parentId` de hijos coherente). La escritura es
+   compare-and-swap sobre `updatedAt`: si otro cliente guardó antes, responde `409` sin
+   sobrescribir; los errores reales de base responden `500`. Un payload inválido
+   devuelve `400` con `{ error, issues }` y no toca la base.
 4. Los respaldos JSON exportados desde la UI se re-importan por el mismo `PUT`, y
    "Restaurar V13" actualiza el estado local (que se persiste igual que cualquier
-   cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor.
+   cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor y
+   exige token + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación).
 
 ## Tests y verificación
 
@@ -100,7 +118,9 @@ src/
 - `src/lib/state/__tests__/state-api.test.ts`: API sobre una SQLite temporal aislada
   (`prisma db push` a un archivo en `tmpdir`): auto-inicialización en `GET`, persistencia
   en `PUT`, y rechazo sin mutación de JSON malformado, payload inválido, ids duplicados,
-  `parentId` inconsistente y estados fuera del ciclo; `reset` restaura la semilla.
+  `parentId` inconsistente, estados fuera del ciclo, falta de token (401), falta de
+  `If-Match` (428), `If-Match` vencido (409) y reset sin token/confirmación; `reset`
+  restaura la semilla. Total: 21 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
   estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
   restauración con `POST /api/state/reset`.
@@ -122,4 +142,6 @@ referencia y oráculo de la migración. Three.js no se usa (0 referencias) y no 
   mismo árbol con `React.*`), reemplazando iconos vendorizados por `lucide-react` y
   `localStorage` por la API. Se conserva el comportamiento y la estética originales; la
   descomposición en componentes por pestaña queda como refactor posterior.
-- `localhost` y datos son de ejemplo; no hay autenticación todavía (ver Riesgos).
+- `localhost` y datos son de ejemplo. La autenticación es un token compartido por
+  variable de entorno (adecuado para uso interno); si aparece multiusuario real,
+  migrar a login con sesión. `GET /api/state` sigue siendo de lectura abierta.
