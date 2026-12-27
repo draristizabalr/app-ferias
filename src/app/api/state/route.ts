@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getState, saveState } from "@/lib/state/repository";
+import { getState, requireToken, saveState } from "@/lib/state/repository";
 import { parseFeriaState } from "@/lib/state/validation";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,13 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const denied = requireToken(request);
+  if (denied) return denied;
+  const ifMatch = request.headers.get("if-match");
+  if (!ifMatch) {
+    return NextResponse.json({ error: "Falta If-Match" }, { status: 428 });
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -26,6 +33,12 @@ export async function PUT(request: Request) {
     );
   }
 
-  const saved = await saveState(prisma, parsed.state);
+  const saved = await saveState(prisma, parsed.state, ifMatch);
+  if (!saved) {
+    return NextResponse.json(
+      { error: "Conflicto de versión" },
+      { status: 409 },
+    );
+  }
   return NextResponse.json(saved);
 }

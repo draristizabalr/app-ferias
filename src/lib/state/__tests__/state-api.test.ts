@@ -13,22 +13,42 @@ type Handlers = {
 
 let tmp: string;
 let h: Handlers;
+let revision = "";
 
-const putState = (payload: unknown) =>
+const putHeaders = (extra: Record<string, string> = {}) => ({
+  "content-type": "application/json",
+  authorization: "Bearer test-token",
+  "if-match": revision,
+  ...extra,
+});
+
+const putRaw = (body: string, headers: Record<string, string> = putHeaders()) =>
   h.stateRoute.PUT(
     new Request("http://localhost/api/state", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      headers,
+      body,
     }),
   );
 
-const putRaw = (body: string) =>
-  h.stateRoute.PUT(
-    new Request("http://localhost/api/state", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body,
+const putState = async (payload: unknown) => {
+  if (!revision) revision = (await (await getState()).json()).updatedAt;
+  const res = await putRaw(JSON.stringify(payload));
+  if (res.ok) revision = (await res.clone().json()).updatedAt;
+  return res;
+};
+
+const RESET_BODY = { confirm: "RESET" };
+
+const postReset = (
+  headers: Record<string, string>,
+  body: unknown = RESET_BODY,
+) =>
+  h.resetRoute.POST(
+    new Request("http://localhost/api/state/reset", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
     }),
   );
 
@@ -38,6 +58,7 @@ beforeAll(async () => {
   tmp = mkdtempSync(path.join(tmpdir(), "feria-state-"));
   const url = `file:${path.join(tmp, "test.db")}`;
   process.env.DATABASE_URL = url;
+  process.env.FERIA_API_TOKEN = "test-token";
 
   const push = Bun.spawnSync({
     cmd: ["bunx", "prisma", "db", "push", "--skip-generate"],
@@ -192,7 +213,7 @@ describe("PUT /api/state", () => {
 
 describe("POST /api/state/reset", () => {
   it("restaura la base semilla y limpia las modificaciones", async () => {
-    const res = await h.resetRoute.POST();
+    const res = await postReset({ authorization: "Bearer test-token" });
     expect(res.status).toBe(200);
     const fresh = await res.json();
     expect(fresh.masters).toHaveLength(84);
@@ -201,5 +222,41 @@ describe("POST /api/state/reset", () => {
 
     const persisted = await (await getState()).json();
     expect(persisted.masters[0].nombre).toBe("Bulevares Experiencia ILC");
+  });
+});
+
+describe("protección de la API", () => {
+  it("rechaza mutaciones sin token (401) y sin If-Match (428)", async () => {
+    const body = JSON.stringify(createInitialState());
+    const json = { "content-type": "application/json" };
+    const noAuth = await putRaw(body, { ...json, "if-match": revision });
+    expect(noAuth.status).toBe(401);
+    const noIfMatch = await putRaw(body, {
+      ...json,
+      authorization: "Bearer test-token",
+    });
+    expect(noIfMatch.status).toBe(428);
+  });
+
+  it("rechaza PUT con If-Match vencido (409) sin sobrescribir", async () => {
+    const base = createInitialState();
+    const stale = { ...base, decreto: { ...base.decreto, numero: "Viejo" } };
+    const staleHeaders = putHeaders({ "if-match": "2020-01-01T00:00:00.000Z" });
+    const res = await putRaw(JSON.stringify(stale), staleHeaders);
+    expect(res.status).toBe(409);
+    const persisted = await (await getState()).json();
+    expect(persisted.decreto.numero).not.toBe("Viejo");
+  });
+
+  it("protege el reset con token y confirmación explícita", async () => {
+    const noConfirm = await postReset(
+      { authorization: "Bearer test-token" },
+      {},
+    );
+    expect([(await postReset({})).status, noConfirm.status]).toEqual([
+      401, 400,
+    ]);
+    const persisted = await (await getState()).json();
+    expect(persisted.masters).toHaveLength(84);
   });
 });

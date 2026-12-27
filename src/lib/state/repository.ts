@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
 import { createInitialState } from "@/lib/feria/defaults";
 import type { FeriaState } from "@/lib/feria/types";
 
@@ -38,21 +40,41 @@ export async function getState(db: PrismaClient): Promise<StoredState> {
 export async function saveState(
   db: PrismaClient,
   state: FeriaState,
-): Promise<StoredState> {
+  ifMatch?: string | null,
+): Promise<StoredState | null> {
   const data = {
     catalog: JSON.stringify(state.catalog),
     masters: JSON.stringify(state.masters),
     decreto: JSON.stringify(state.decreto),
     version: STATE_VERSION,
   };
-  const row = await db.feriaState.upsert({
-    where: { id: STATE_ID },
-    create: { id: STATE_ID, ...data },
-    update: data,
-  });
-  return parseRow(row);
+  const current = await db.feriaState.findUnique({ where: { id: STATE_ID } });
+  if (ifMatch && current && current.updatedAt.toISOString() !== ifMatch)
+    return null;
+  try {
+    const row = current
+      ? await db.feriaState.update({
+          where: { id: STATE_ID, updatedAt: current.updatedAt },
+          data,
+        })
+      : await db.feriaState.create({ data: { id: STATE_ID, ...data } });
+    return parseRow(row);
+  } catch {
+    return null;
+  }
 }
 
 export async function resetState(db: PrismaClient): Promise<StoredState> {
-  return saveState(db, createInitialState());
+  const saved = await saveState(db, createInitialState());
+  if (!saved) throw new Error("No se pudo restaurar el estado");
+  return saved;
+}
+
+export function requireToken(request: Request): NextResponse | null {
+  const expected = Buffer.from(process.env.FERIA_API_TOKEN ?? "");
+  const auth = request.headers.get("authorization") ?? "";
+  const provided = Buffer.from(auth.replace(/^Bearer /, ""));
+  const same = expected.length > 0 && expected.length === provided.length;
+  if (same && timingSafeEqual(expected, provided)) return null;
+  return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 }
