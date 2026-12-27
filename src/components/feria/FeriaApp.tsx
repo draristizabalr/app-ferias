@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   Building2,
   CalendarRange,
@@ -20,6 +21,7 @@ import {
   Globe,
   Grid3x3,
   Link2,
+  LogOut,
   MapPin,
   Plus,
   Printer,
@@ -35,6 +37,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { clearStoredToken, getStoredToken } from "@/lib/auth/session";
 import {
   DECRETO_ESTADOS,
   ESTADOS,
@@ -132,8 +135,8 @@ export default function FeriaApp({
   const [decreto, setDecreto] = React.useState<Decreto>(
     () => initialState.decreto,
   );
+  const router = useRouter();
   const revisionRef = React.useRef(initialRevision);
-  const [apiToken, setApiToken] = React.useState<string | null>(null);
 
   const [activeTab, setActiveTab] = React.useState("agenda");
   const [selectedDate, setSelectedDate] = React.useState("2027-01-09");
@@ -194,16 +197,17 @@ export default function FeriaApp({
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const token =
-        apiToken ??
-        (typeof window === "undefined"
-          ? null
-          : window.sessionStorage.getItem("feria_api_token"));
+      const token = getStoredToken();
+      if (!token) {
+        clearStoredToken();
+        router.replace("/login");
+        return;
+      }
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         "If-Match": revisionRef.current,
+        Authorization: `Bearer ${token}`,
       };
-      if (token) headers.Authorization = `Bearer ${token}`;
       fetch("/api/state", {
         method: "PUT",
         headers,
@@ -212,11 +216,8 @@ export default function FeriaApp({
       })
         .then(async (res) => {
           if (res.status === 401) {
-            const entered = window.prompt("Token de API (FERIA_API_TOKEN):");
-            if (entered) {
-              window.sessionStorage.setItem("feria_api_token", entered);
-              setApiToken(entered);
-            }
+            clearStoredToken();
+            router.replace("/login");
             throw new Error("401");
           }
           if (res.status === 409) throw new Error("409");
@@ -225,7 +226,11 @@ export default function FeriaApp({
           revisionRef.current = saved.updatedAt;
         })
         .catch((err) => {
-          if (err instanceof Error && err.name === "AbortError") return;
+          if (
+            err instanceof Error &&
+            (err.name === "AbortError" || err.message === "401")
+          )
+            return;
           const conflict = err instanceof Error && err.message === "409";
           showToast(
             conflict
@@ -239,7 +244,7 @@ export default function FeriaApp({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [catalog, masters, decreto, apiToken]);
+  }, [catalog, masters, decreto, router]);
   const activeCatalog = React.useMemo(
     () => catalog.filter((c) => c.activo),
     [catalog],
@@ -980,6 +985,21 @@ Alcald\xEDa de Manizales`;
             },
             React.createElement(RotateCcw, { className: "w-3.5 h-3.5" }),
             " Restaurar V13",
+          ),
+          React.createElement(
+            "button",
+            {
+              onClick: () => {
+                clearStoredToken();
+                router.replace("/login");
+                router.refresh();
+              },
+              className:
+                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15",
+              title: "Cerrar sesión",
+            },
+            React.createElement(LogOut, { className: "w-3.5 h-3.5" }),
+            " Salir",
           ),
         ),
       ),

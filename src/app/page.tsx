@@ -1,19 +1,7 @@
-import FeriaApp from "@/components/feria/FeriaApp";
-import { prisma } from "@/lib/db";
-import { getState } from "@/lib/state/repository";
+import AuthGate from "@/components/auth/AuthGate";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  const state = await getState(prisma);
-  return (
-    <FeriaApp
-      initialState={{
-        catalog: state.catalog,
-        masters: state.masters,
-        decreto: state.decreto,
-      }}
-      initialRevision={state.updatedAt}
-    />
-  );
+export default function Home() {
+  return <AuthGate />;
 }
