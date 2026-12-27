@@ -144,15 +144,18 @@ src/
   comparación segura, firma/verificación del JWT y rechazo de token manipulado,
   vencido, con otro secreto, malformado o con `alg` distinto de HS256 (6 tests).
 - `src/lib/auth/__tests__/auth-api.test.ts`: `POST /api/auth/login` (200 con JWT
-  válido, 401 con credenciales inválidas, 400 con JSON/campos inválidos) y
-  `GET /api/auth/me` (200 con Bearer, 401 sin token o inválido) (5 tests).
+  válido, 401 con credenciales inválidas, 400 con JSON/campos inválidos, 500
+  fail-closed en producción sin `JWT_SECRET`) y `GET /api/auth/me` (200 con Bearer,
+  401 sin token, con token inválido y con payload/firma manipulados) (7 tests).
+- `src/lib/auth/__tests__/session.test.ts`: guardar, leer y limpiar el JWT en
+  `sessionStorage` bajo `feria_auth_token`, más comportamiento sin `window` (2 tests).
 - `src/lib/state/__tests__/state-api.test.ts`: API sobre una SQLite temporal aislada
   (`prisma db push` a un archivo en `tmpdir`): `GET`/`PUT`/reset exigen JWT (401),
   auto-inicialización en `GET`, persistencia en `PUT`, y rechazo sin mutación de JSON
   malformado, payload inválido, ids duplicados, `parentId` inconsistente, estados
   fuera del ciclo, falta de `If-Match` (428), `If-Match` vencido (409) y reset sin
   confirmación; `reset` restaura la semilla (12 tests).
-- Total: 33 tests
+- Total: 37 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
   estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
   restauración con `POST /api/state/reset`.
