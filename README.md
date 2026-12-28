@@ -200,9 +200,11 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
    bun run db:seed    # opcional: siembra la base V13
    ```
 
-   `prisma.config.ts` importa `dotenv/config`, así que el CLI de Prisma sigue
-   leyendo `DATABASE_URL` y `DATABASE_AUTH_TOKEN` de tu `.env`; también podés
-   exportarlas en la shell.
+   Ese es el único paso que necesita credenciales productivas en tu máquina. Usá
+   variables de shell (mueren al cerrar la terminal) o un archivo aparte e ignorado
+   como `.env.turso` cargado con `DOTENV_CONFIG_PATH=.env.turso bun run db:push`.
+   **No** las guardes en el `.env` que carga `bun run dev`: un `PUT /api/state` de
+   prueba escribiría en la base real.
 
 3. Variables de entorno en Vercel (Project → Settings → Environment Variables):
 
@@ -224,6 +226,26 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
 
 El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
 `prisma/dev.db`.
+
+### Variables de entorno: dónde vive cada una
+
+| Consumidor                           | De dónde lee                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| App (`next dev` / `next start`)      | `.env`, `.env.local`, `.env.$NODE_ENV` (Next) y `.env` (Bun en `bun run`) |
+| CLI de Prisma (`db:push`, `db:seed`) | `.env` vía `dotenv/config` en `prisma.config.ts` (no lee `.env.local`)    |
+| Vercel                               | Environment Variables del proyecto en el panel; nunca el repo             |
+
+- **`.env`** (ignorado por git): el lugar para lo local. Hoy es opcional porque sin
+  `DATABASE_URL` la app usa `prisma/dev.db`.
+- **`.env.turso`** o variables de shell: solo para el `db:push` / `db:seed` puntual
+  contra Turso. `.env.turso` también está ignorado.
+- **Panel de Vercel**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` y los
+  opcionales `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Nada de esto va al repo.
+
+Ojo: escribe en **`.env`**, no en `.env.local`, cualquier variable que necesite el CLI
+(`dotenv/config` ignora `.env.local` y el CLI caería al default local). `.env`,
+`.env.local` y `.env.*.local` están en `.gitignore` para que ninguna credencial termine
+commiteada por accidente.
 
 ## App legada
 

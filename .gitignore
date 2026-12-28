@@ -6,5 +6,8 @@ out/
 *.db-journal
 dev.db
 .env
+.env.local
+.env.*.local
+.env.turso
 tsconfig.tsbuildinfo
 .worktrees/
