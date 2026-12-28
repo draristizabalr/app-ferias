@@ -8,6 +8,7 @@ const DEV_JWT_SECRET = "feria70-dev-secret-change-me";
 export interface AuthTokenPayload {
   sub: string;
   username: string;
+  uid: string | null;
   role: "ADMIN";
   iss: string;
   iat: number;
@@ -44,11 +45,13 @@ function sign(header: string, payload: string, secret: string): string {
 export function createAuthToken(
   username: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
+  userId: string | null = null,
 ): string {
   const header = encodeSegment({ alg: "HS256", typ: "JWT" });
   const payload = encodeSegment({
     sub: username,
     username,
+    uid: userId ?? null,
     role: "ADMIN",
     iss: JWT_ISSUER,
     iat: nowSeconds,
@@ -93,11 +96,17 @@ export function verifyAuthToken(
     decoded.role !== "ADMIN" ||
     decoded.iss !== JWT_ISSUER ||
     typeof decoded.exp !== "number" ||
-    decoded.exp <= nowSeconds
+    decoded.exp <= nowSeconds ||
+    (decoded.uid !== undefined &&
+      decoded.uid !== null &&
+      typeof decoded.uid !== "string")
   ) {
     return null;
   }
-  return decoded as AuthTokenPayload;
+  return {
+    ...(decoded as AuthTokenPayload),
+    uid: typeof decoded.uid === "string" ? decoded.uid : null,
+  };
 }
 
 export function bearerToken(request: Request): string | null {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
-  verifyAdminCredentials,
+  seedAdminCredentials,
 } from "@/lib/auth/credentials";
 import { createAuthToken, verifyAuthToken } from "@/lib/auth/jwt";
 
@@ -24,24 +24,23 @@ afterEach(() => {
   }
 });
 
-describe("credenciales ADMIN", () => {
-  it("acepta la cuenta admin por defecto con las credenciales pedidas", () => {
+describe("credenciales semilla del ADMIN", () => {
+  it("usa la cuenta admin / E&M!cVV% pedida cuando no hay entorno", () => {
     expect(DEFAULT_ADMIN_USERNAME).toBe("admin");
     expect(DEFAULT_ADMIN_PASSWORD).toBe("E&M!cVV%");
-    expect(verifyAdminCredentials("admin", "E&M!cVV%")).toBe(true);
+    expect(seedAdminCredentials()).toEqual({
+      username: "admin",
+      password: "E&M!cVV%",
+    });
   });
 
-  it("rechaza usuario o contraseña incorrectos", () => {
-    expect(verifyAdminCredentials("admin", "otra")).toBe(false);
-    expect(verifyAdminCredentials("root", "E&M!cVV%")).toBe(false);
-    expect(verifyAdminCredentials("", "")).toBe(false);
-  });
-
-  it("permite configurar credenciales por entorno", () => {
+  it("permite configurar la cuenta semilla por entorno", () => {
     process.env.ADMIN_USERNAME = "supervisor";
     process.env.ADMIN_PASSWORD = "clave-larga";
-    expect(verifyAdminCredentials("supervisor", "clave-larga")).toBe(true);
-    expect(verifyAdminCredentials("admin", "E&M!cVV%")).toBe(false);
+    expect(seedAdminCredentials()).toEqual({
+      username: "supervisor",
+      password: "clave-larga",
+    });
   });
 });
 
@@ -57,6 +56,17 @@ describe("JWT", () => {
       iat: 1_700_000_000,
       exp: 1_700_000_000 + 60 * 60 * 8,
     });
+  });
+
+  it("incluye el id de usuario en uid cuando se emite desde la base", () => {
+    const token = createAuthToken("admin", 1_700_000_000, "user-123");
+    expect(verifyAuthToken(token, 1_700_000_100)).toMatchObject({
+      sub: "admin",
+      username: "admin",
+      uid: "user-123",
+    });
+    const legacy = createAuthToken("admin", 1_700_000_000);
+    expect(verifyAuthToken(legacy, 1_700_000_100)?.uid).toBeNull();
   });
 
   it("rechaza token manipulado, vencido, con otro secreto o malformado", () => {

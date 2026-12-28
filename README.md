@@ -32,26 +32,35 @@ DATABASE_URL="file:/ruta/absoluta/feria.db" bun run db:setup
 ### Autenticación (JWT)
 
 Todas las rutas del backend (`GET/PUT /api/state`, `POST /api/state/reset`,
-`GET /api/auth/me`) exigen `Authorization: Bearer <JWT>`. El JWT se obtiene en
-`POST /api/auth/login` con la cuenta ADMIN inicial:
+`GET /api/state/history`, `GET /api/auth/me`) exigen `Authorization: Bearer <JWT>`.
+El JWT se obtiene en `POST /api/auth/login` validando usuario y contraseña contra la
+tabla `User` de la base; las contraseñas se guardan como hash scrypt con sal
+aleatoria (`node:crypto`), nunca en texto plano.
 
-- usuario: `admin`
-- contraseña: `E&M!cVV%`
+La cuenta ADMIN inicial (`admin` / `E&M!cVV%`) la crea `bun run db:seed` (o
+`db:setup`) si el usuario no existe; si ya existe no se pisa su contraseña. Para
+sumar usuarios alcanza con insertar otra fila en `User` con su hash scrypt y rol
+`ADMIN`.
 
 La página `/login` guarda el token en `sessionStorage` al autenticarse; el tablero
 (`/`) no pide datos ni renderiza la aplicación sin un JWT válido. El token expira a
 las 8 horas y ante un `401` el cliente limpia la sesión y vuelve a `/login`.
 
-Configuración por entorno (opcional en desarrollo; en producción `JWT_SECRET` es
-obligatorio y el login falla cerrado sin él):
+Configuración por entorno:
 
 ```bash
-JWT_SECRET="secreto-largo-y-aleatorio" ADMIN_USERNAME="admin" ADMIN_PASSWORD="E&M!cVV%" bun run dev
+JWT_SECRET="secreto-largo-y-aleatorio" ADMIN_USERNAME="admin" ADMIN_PASSWORD="E&M!cVV%" bun run db:seed
 ```
 
-`ADMIN_USERNAME` y `ADMIN_PASSWORD` reemplazan la cuenta inicial sin tocar el
-código. El token vive en `sessionStorage` (`feria_auth_token`), nunca en cookies ni
-en el bundle.
+- `JWT_SECRET`: obligatorio en producción; sin él el login falla cerrado con
+  `500 {"error":"Autenticación no configurada"}`. En Vercel es la causa típica de
+  ese error: falta la variable en Project → Settings → Environment Variables (y
+  redeploy).
+- `ADMIN_USERNAME` y `ADMIN_PASSWORD`: solo los lee `db:seed` para crear la cuenta
+  inicial; el login en runtime lee la base y no estas variables.
+
+El token vive en `sessionStorage` (`feria_auth_token`), nunca en cookies ni en el
+bundle.
 
 ## Scripts
 
@@ -65,7 +74,7 @@ en el bundle.
 | `bun fmt`               | Formateador nativo de Bun (`fmt:check` solo verifica) |
 | `bun run typecheck`     | `tsc --noEmit`                                        |
 | `bun run check`         | test + lint + fmt:check + typecheck                   |
-| `bun run db:setup`      | `prisma db push` (local) + seed                       |
+| `bun run db:setup`      | `db:push` (local) + seed                              |
 | `bun run db:push:turso` | Aplica el schema a la base de `DATABASE_URL` (Turso)  |
 | `bun run db:generate`   | Regenera el cliente Prisma                            |
 

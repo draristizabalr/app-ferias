@@ -1,18 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { createAuthToken } from "@/lib/auth/jwt";
 import { createInitialState } from "@/lib/feria/defaults";
+import { getTestDb } from "@/lib/__tests__/test-db";
 
-type PrismaLike = { $disconnect(): Promise<void> };
 type Handlers = {
   stateRoute: typeof import("@/app/api/state/route");
   resetRoute: typeof import("@/app/api/state/reset/route");
-  disconnect: () => Promise<void>;
 };
 
-let tmp: string;
 let h: Handlers;
 let revision = "";
 let token = "";
@@ -64,40 +59,15 @@ const requestState = (headers: Record<string, string> = authHeaders()) =>
 const getState = () => requestState();
 
 beforeAll(async () => {
-  tmp = mkdtempSync(path.join(tmpdir(), "feria-state-"));
-  const url = `file:${path.join(tmp, "test.db")}`;
-  process.env.DATABASE_URL = url;
   process.env.JWT_SECRET = "state-test-secret";
+  await getTestDb();
 
-  const push = Bun.spawnSync({
-    cmd: [process.execPath, "prisma/push.ts"],
-    cwd: process.cwd(),
-    env: { ...process.env, DATABASE_URL: url },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (push.exitCode !== 0) {
-    throw new Error(`prisma/push.ts falló: ${push.stderr.toString()}`);
-  }
-
-  const [stateRoute, resetRoute, db] = await Promise.all([
+  const [stateRoute, resetRoute] = await Promise.all([
     import("@/app/api/state/route"),
     import("@/app/api/state/reset/route"),
-    import("@/lib/db"),
   ]);
   token = createAuthToken("admin");
-  h = {
-    stateRoute,
-    resetRoute,
-    disconnect: async () => {
-      await (db.prisma as unknown as PrismaLike).$disconnect();
-    },
-  };
-});
-
-afterAll(async () => {
-  await h.disconnect();
-  rmSync(tmp, { recursive: true, force: true });
+  h = { stateRoute, resetRoute };
 });
 
 describe("GET /api/state", () => {

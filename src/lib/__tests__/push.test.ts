@@ -36,7 +36,9 @@ describe("prisma/push.ts", () => {
         "SELECT name FROM sqlite_master WHERE type = 'table'",
       );
       client.close();
-      expect(res.rows.map((row) => String(row.name))).toContain("FeriaState");
+      const tables = res.rows.map((row) => String(row.name));
+      expect(tables).toContain("FeriaState");
+      expect(tables).toContain("User");
     });
   });
 

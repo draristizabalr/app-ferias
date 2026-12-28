@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyAdminCredentials } from "@/lib/auth/credentials";
+import { verifyUserCredentials } from "@/lib/auth/credentials";
 import { createAuthToken, JWT_TTL_SECONDS } from "@/lib/auth/jwt";
+import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,13 @@ export async function POST(request: Request) {
   }
 
   const { username, password } = parsed.data;
-  if (!verifyAdminCredentials(username, password)) {
+  let user: Awaited<ReturnType<typeof verifyUserCredentials>>;
+  try {
+    user = await verifyUserCredentials(prisma, username, password);
+  } catch {
+    return NextResponse.json({ error: "Error interno" }, { status: 500 });
+  }
+  if (!user || user.role !== "ADMIN") {
     return NextResponse.json(
       { error: "Credenciales inválidas" },
       { status: 401 },
@@ -36,7 +43,7 @@ export async function POST(request: Request) {
 
   let token: string;
   try {
-    token = createAuthToken(username);
+    token = createAuthToken(user.username, undefined, user.id);
   } catch {
     return NextResponse.json(
       { error: "Autenticación no configurada" },
@@ -45,7 +52,11 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json(
-    { token, user: { username, role: "ADMIN" }, expiresIn: JWT_TTL_SECONDS },
+    {
+      token,
+      user: { username: user.username, role: "ADMIN" },
+      expiresIn: JWT_TTL_SECONDS,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
