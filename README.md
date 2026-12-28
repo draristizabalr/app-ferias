@@ -198,7 +198,7 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
    export DATABASE_URL="libsql://app-ferias-<org>.turso.io"
    export DATABASE_AUTH_TOKEN="<token>"
    bun run db:push   # crea/verifica el schema en la base de DATABASE_URL
-   bun run db:seed         # opcional: siembra la base V13
+   bun run db:seed   # opcional: siembra la base V13
    ```
 
    `db:push` apunta a la misma base que la app (`DATABASE_URL`/`TURSO_DATABASE_URL` o
@@ -208,9 +208,16 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
 
    Ese es el único paso que necesita credenciales productivas en tu máquina. Usá
    variables de shell (mueren al cerrar la terminal) o un archivo aparte e ignorado
-   como `.env.turso` cargado con `DATABASE_URL=... DATABASE_AUTH_TOKEN=...` exportadas
-   desde ahí. **No** las guardes en el `.env` que carga `bun run dev`: un `PUT /api/state`
-   de prueba escribiría en la base real.
+   `.env.turso` con `DATABASE_URL=...` y `DATABASE_AUTH_TOKEN=...`, que se carga
+   exportando sus variables antes del comando:
+
+   ```bash
+   set -a && . ./.env.turso && set +a
+   bun run db:push && bun run db:seed
+   ```
+
+   **No** las guardes en el `.env` que carga `bun run dev`: un `PUT /api/state` de
+   prueba escribiría en la base real.
 
 3. Variables de entorno en Vercel (Project → Settings → Environment Variables):
 
@@ -239,13 +246,13 @@ El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
 | ------------------------------------------- | ------------------------------------------------------------------------- |
 | App (`next dev` / `next start`)             | `.env`, `.env.local`, `.env.$NODE_ENV` (Next) y `.env` (Bun en `bun run`) |
 | `db:push:turso` y `db:seed` (`bun run ...`) | `.env` (Bun) o las variables exportadas en la shell                       |
-| CLI de Prisma (`db:push`)                   | No lee `DATABASE_URL`: apunta siempre a `prisma/dev.db`                   |
+| `prisma db push` (no usado por los scripts) | Apunta siempre a `prisma/dev.db` (url fija del schema)                    |
 | Vercel                                      | Environment Variables del proyecto en el panel; nunca el repo             |
 
 - **`.env`** (ignorado por git): el lugar para lo local. Hoy es opcional porque sin
   `DATABASE_URL` la app usa `prisma/dev.db`.
-- **`.env.turso`** o variables de shell: solo para el `db:push:turso` / `db:seed`
-  puntual contra Turso. `.env.turso` también está ignorado.
+- **`.env.turso`** o variables de shell: solo para el `db:push` / `db:seed` puntual
+  contra Turso, cargado con `set -a && . ./.env.turso && set +a`. También está ignorado.
 - **Panel de Vercel**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` y los
   opcionales `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Nada de esto va al repo.
 
