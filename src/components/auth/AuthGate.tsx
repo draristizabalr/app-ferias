@@ -114,9 +114,7 @@ export default function AuthGate() {
     <main
       aria-busy={status.kind === "checking" ? true : undefined}
       className={`min-h-screen bg-[#0b1220] text-white px-4 ${
-        status.kind === "checking"
-          ? "py-6"
-          : "flex items-center justify-center"
+        status.kind === "checking" ? "py-6" : "flex items-center justify-center"
       }`}
     >
       {status.kind === "checking" ? (

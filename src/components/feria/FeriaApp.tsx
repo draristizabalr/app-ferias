@@ -141,7 +141,12 @@ const MAIN_TABS = [
     short: "Oficios",
     icon: FileText,
   },
-  { id: "admin", label: "Administraci\xF3n Global", short: "Admin", icon: Settings },
+  {
+    id: "admin",
+    label: "Administraci\xF3n Global",
+    short: "Admin",
+    icon: Settings,
+  },
 ];
 const MAIN_TAB_OPTIONS = MAIN_TABS.map((t) => ({
   value: t.id,
@@ -595,7 +600,9 @@ export default function FeriaApp({
           `Tipo: ${EXPEDIENTE_TYPES[filterTipo as ExpedienteTipo]?.label || filterTipo}`,
         );
       if (filterPerfil !== "ALL")
-        parts.push(`Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`);
+        parts.push(
+          `Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`,
+        );
       if (filterSemaforo !== "ALL")
         parts.push(
           `Sem\xE1foro: ${SEMAFORO_LABELS[filterSemaforo] || filterSemaforo}`,
@@ -629,7 +636,9 @@ export default function FeriaApp({
           `Tipo: ${EXPEDIENTE_TYPES[filterTipo as ExpedienteTipo]?.label || filterTipo}`,
         );
       if (filterPerfil !== "ALL")
-        parts.push(`Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`);
+        parts.push(
+          `Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`,
+        );
       if (hideExternal) parts.push("Ocultar jurisdicci\xF3n externa");
       return parts.join(" \xB7 ");
     }
@@ -1075,9 +1084,8 @@ Alcald\xEDa de Manizales`;
   }, [dataMenuOpen]);
   React.useEffect(() => {
     if (!dataMenuOpen) return;
-    const firstItem = dataMenuRef.current?.querySelector<HTMLElement>(
-      '[role="menuitem"]',
-    );
+    const firstItem =
+      dataMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
     firstItem?.focus();
   }, [dataMenuOpen]);
   const handleDataMenuKeyDown = (e: React.KeyboardEvent) => {
@@ -1167,7 +1175,9 @@ Alcald\xEDa de Manizales`;
       ),
     React.createElement(
       "header",
-      { className: "bg-[#0f172a] text-white shadow-raised top-0 z-30 sm:sticky" },
+      {
+        className: "bg-[#0f172a] text-white shadow-raised top-0 z-30 sm:sticky",
+      },
       React.createElement(
         "div",
         {
@@ -1384,7 +1394,12 @@ Alcald\xEDa de Manizales`;
                 tabIndex: active ? 0 : -1,
                 onClick: () => setActiveTab(t.id),
                 onKeyDown: (e) =>
-                  handleTabKeyboard(e, MAIN_TAB_OPTIONS, activeTab, setActiveTab),
+                  handleTabKeyboard(
+                    e,
+                    MAIN_TAB_OPTIONS,
+                    activeTab,
+                    setActiveTab,
+                  ),
                 className: `px-2.5 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm font-semibold flex flex-1 sm:flex-none justify-center items-center gap-1.5 border-b-2 motion-safe:transition whitespace-nowrap ${active ? "border-emerald-400 text-white bg-white/5" : "border-transparent text-slate-400 hover:text-white"}`,
               },
               React.createElement(Icon2, { className: "w-4 h-4 shrink-0" }),
@@ -1426,7 +1441,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-[#0f172a] mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-[#0f172a] mt-1",
+            },
             kpis.totalMaestros,
           ),
           React.createElement(
@@ -1448,7 +1466,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-indigo-700 mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-indigo-700 mt-1",
+            },
             kpis.totalHijos,
           ),
           React.createElement(
@@ -1470,7 +1491,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-emerald-700 mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-emerald-700 mt-1",
+            },
             kpis.aptos,
           ),
           React.createElement(
@@ -1492,7 +1516,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-rose-700 mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-rose-700 mt-1",
+            },
             kpis.conBloqueantes,
           ),
           React.createElement(
@@ -1514,7 +1541,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-amber-700 mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-amber-700 mt-1",
+            },
             kpis.alertasVigencia,
           ),
           React.createElement(
@@ -1536,7 +1566,10 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-2xl font-extrabold tabular-nums text-sky-700 mt-1" },
+            {
+              className:
+                "text-2xl font-extrabold tabular-nums text-sky-700 mt-1",
+            },
             kpis.externos,
           ),
           React.createElement(
@@ -1721,183 +1754,192 @@ Alcald\xEDa de Manizales`;
                     "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5",
                 },
                 agendaFilteredItems.map((item) => {
-              const typeInfo = EXPEDIENTE_TYPES[item.tipo];
-              const m = item.metrics;
-              return React.createElement(
-                "button",
-                {
-                  key: item.key,
-                  type: "button",
-                  onClick: () => {
-                    setDrawerTarget({
-                      masterId: item.masterId,
-                      childId: item.childId,
-                    });
-                    setExpandedReqId(null);
-                  },
-                  className:
-                    "w-full text-left bg-white rounded-surface border border-slate-200 hover:border-[#1e3a8a] shadow-surface hover:shadow-raised motion-safe:transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
-                },
-                React.createElement(
-                  "div",
-                  { className: "space-y-2" },
-                  React.createElement(
-                    "div",
+                  const typeInfo = EXPEDIENTE_TYPES[item.tipo];
+                  const m = item.metrics;
+                  return React.createElement(
+                    "button",
                     {
+                      key: item.key,
+                      type: "button",
+                      onClick: () => {
+                        setDrawerTarget({
+                          masterId: item.masterId,
+                          childId: item.childId,
+                        });
+                        setExpandedReqId(null);
+                      },
                       className:
-                        "flex items-center justify-between gap-1.5 flex-wrap",
+                        "w-full text-left bg-white rounded-surface border border-slate-200 hover:border-[#1e3a8a] shadow-surface hover:shadow-raised motion-safe:transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
                     },
                     React.createElement(
-                      "span",
-                      {
-                        className: `text-xs font-bold px-2 py-0.5 rounded-control border ${typeInfo.badge}`,
-                      },
-                      item.badgeText,
-                    ),
-                    item.externalJurisdiction
-                      ? React.createElement(
-                          "span",
-                          {
-                            className:
-                              "inline-flex items-center gap-1 text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-full",
-                          },
-                          React.createElement(Globe, { className: "w-3 h-3" }),
-                          " Jurisdicci\xF3n Externa",
-                        )
-                      : m.coverageAlerts > 0
-                        ? React.createElement(
-                            "span",
-                            {
-                              className:
-                                "inline-flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full",
-                            },
-                            React.createElement(CalendarRange, {
-                              className: "w-3 h-3",
-                            }),
-                            " Sin cobertura vigencia",
-                          )
-                        : null,
-                  ),
-                  React.createElement(
-                    "div",
-                    null,
-                    React.createElement(
-                      "h3",
-                      {
-                        className:
-                          "font-bold text-sm text-[#0f172a] group-hover:text-[#1e3a8a] leading-snug",
-                      },
-                      item.nombre,
-                    ),
-                    item.parentName &&
+                      "div",
+                      { className: "space-y-2" },
                       React.createElement(
                         "div",
                         {
                           className:
-                            "text-xs font-semibold text-indigo-700 flex items-center gap-1 mt-0.5",
+                            "flex items-center justify-between gap-1.5 flex-wrap",
                         },
-                        React.createElement(GitBranch, {
-                          className: "w-3 h-3",
-                        }),
-                        " Padre: ",
-                        item.parentName,
-                      ),
-                    React.createElement(
-                      "div",
-                      {
-                        className:
-                          "mt-1 flex items-start gap-1.5 text-xs text-slate-600",
-                      },
-                      React.createElement(MapPin, {
-                        className: "w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5",
-                      }),
-                      React.createElement("span", null, item.escenario),
-                    ),
-                    React.createElement(
-                      "div",
-                      {
-                        className:
-                          "mt-0.5 flex items-center gap-1.5 text-xs text-slate-500",
-                      },
-                      React.createElement(Clock, {
-                        className: "w-3.5 h-3.5 text-slate-500 shrink-0",
-                      }),
-                      React.createElement("span", null, item.horario),
-                    ),
-                  ),
-                ),
-                React.createElement(
-                  "div",
-                  { className: "pt-2.5 border-t border-slate-100 space-y-1.5" },
-                  item.externalJurisdiction
-                    ? React.createElement(
-                        "div",
-                        { className: "text-xs text-sky-700 font-semibold" },
-                        "Solo coordinaci\xF3n interinstitucional (fuera de Manizales)",
-                      )
-                    : React.createElement(
-                        React.Fragment,
-                        null,
                         React.createElement(
-                          "div",
+                          "span",
                           {
-                            className:
-                              "flex items-center justify-between text-xs",
+                            className: `text-xs font-bold px-2 py-0.5 rounded-control border ${typeInfo.badge}`,
                           },
-                          React.createElement(
-                            "span",
-                            { className: "font-bold text-slate-700 tabular-nums" },
-                            m.aprobados,
-                            "/",
-                            m.aplicables,
-                            " (",
-                            m.porcentaje,
-                            "%)",
-                          ),
-                          m.apto
+                          item.badgeText,
+                        ),
+                        item.externalJurisdiction
+                          ? React.createElement(
+                              "span",
+                              {
+                                className:
+                                  "inline-flex items-center gap-1 text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-full",
+                              },
+                              React.createElement(Globe, {
+                                className: "w-3 h-3",
+                              }),
+                              " Jurisdicci\xF3n Externa",
+                            )
+                          : m.coverageAlerts > 0
                             ? React.createElement(
                                 "span",
                                 {
                                   className:
-                                    "text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200",
+                                    "inline-flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full",
                                 },
-                                "APTO PARA PERMISO",
+                                React.createElement(CalendarRange, {
+                                  className: "w-3 h-3",
+                                }),
+                                " Sin cobertura vigencia",
                               )
-                            : m.bloqueosCriticos > 0
-                              ? React.createElement(
-                                  "span",
-                                  {
-                                    className:
-                                      "text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200",
-                                  },
-                                  m.bloqueosCriticos,
-                                  " bloqueantes",
-                                )
-                              : React.createElement(
-                                  "span",
-                                  {
-                                    className:
-                                      "text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200",
-                                  },
-                                  "En tr\xE1mite",
-                                ),
+                            : null,
+                      ),
+                      React.createElement(
+                        "div",
+                        null,
+                        React.createElement(
+                          "h3",
+                          {
+                            className:
+                              "font-bold text-sm text-[#0f172a] group-hover:text-[#1e3a8a] leading-snug",
+                          },
+                          item.nombre,
+                        ),
+                        item.parentName &&
+                          React.createElement(
+                            "div",
+                            {
+                              className:
+                                "text-xs font-semibold text-indigo-700 flex items-center gap-1 mt-0.5",
+                            },
+                            React.createElement(GitBranch, {
+                              className: "w-3 h-3",
+                            }),
+                            " Padre: ",
+                            item.parentName,
+                          ),
+                        React.createElement(
+                          "div",
+                          {
+                            className:
+                              "mt-1 flex items-start gap-1.5 text-xs text-slate-600",
+                          },
+                          React.createElement(MapPin, {
+                            className:
+                              "w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5",
+                          }),
+                          React.createElement("span", null, item.escenario),
                         ),
                         React.createElement(
                           "div",
                           {
                             className:
-                              "w-full h-1.5 bg-slate-100 rounded-full overflow-hidden",
+                              "mt-0.5 flex items-center gap-1.5 text-xs text-slate-500",
                           },
-                          React.createElement("div", {
-                            className: `h-full rounded-full ${m.apto ? "bg-emerald-500" : m.bloqueosCriticos > 0 ? "bg-rose-500" : "bg-blue-500"}`,
-                            style: { width: `${m.porcentaje}%` },
+                          React.createElement(Clock, {
+                            className: "w-3.5 h-3.5 text-slate-500 shrink-0",
                           }),
+                          React.createElement("span", null, item.horario),
                         ),
                       ),
-                ),
-              );
-            }),
-          ),
+                    ),
+                    React.createElement(
+                      "div",
+                      {
+                        className:
+                          "pt-2.5 border-t border-slate-100 space-y-1.5",
+                      },
+                      item.externalJurisdiction
+                        ? React.createElement(
+                            "div",
+                            { className: "text-xs text-sky-700 font-semibold" },
+                            "Solo coordinaci\xF3n interinstitucional (fuera de Manizales)",
+                          )
+                        : React.createElement(
+                            React.Fragment,
+                            null,
+                            React.createElement(
+                              "div",
+                              {
+                                className:
+                                  "flex items-center justify-between text-xs",
+                              },
+                              React.createElement(
+                                "span",
+                                {
+                                  className:
+                                    "font-bold text-slate-700 tabular-nums",
+                                },
+                                m.aprobados,
+                                "/",
+                                m.aplicables,
+                                " (",
+                                m.porcentaje,
+                                "%)",
+                              ),
+                              m.apto
+                                ? React.createElement(
+                                    "span",
+                                    {
+                                      className:
+                                        "text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200",
+                                    },
+                                    "APTO PARA PERMISO",
+                                  )
+                                : m.bloqueosCriticos > 0
+                                  ? React.createElement(
+                                      "span",
+                                      {
+                                        className:
+                                          "text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200",
+                                      },
+                                      m.bloqueosCriticos,
+                                      " bloqueantes",
+                                    )
+                                  : React.createElement(
+                                      "span",
+                                      {
+                                        className:
+                                          "text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200",
+                                      },
+                                      "En tr\xE1mite",
+                                    ),
+                            ),
+                            React.createElement(
+                              "div",
+                              {
+                                className:
+                                  "w-full h-1.5 bg-slate-100 rounded-full overflow-hidden",
+                              },
+                              React.createElement("div", {
+                                className: `h-full rounded-full ${m.apto ? "bg-emerald-500" : m.bloqueosCriticos > 0 ? "bg-rose-500" : "bg-blue-500"}`,
+                                style: { width: `${m.porcentaje}%` },
+                              }),
+                            ),
+                          ),
+                    ),
+                  );
+                }),
+              ),
         ),
       activeTab === "maestros" &&
         React.createElement(
@@ -1971,317 +2013,329 @@ Alcald\xEDa de Manizales`;
                     (m) => m.tipo === tipoKey,
                   );
                   if (group.length === 0) return null;
-              const tInfo = EXPEDIENTE_TYPES[tipoKey as ExpedienteTipo];
-              return React.createElement(
-                "div",
-                {
-                  key: tipoKey,
-                  className:
-                    "bg-white rounded-surface border border-slate-200 shadow-surface overflow-hidden",
-                },
-                React.createElement(
-                  "div",
-                  {
-                    className:
-                      "bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between",
-                  },
-                  React.createElement(
+                  const tInfo = EXPEDIENTE_TYPES[tipoKey as ExpedienteTipo];
+                  return React.createElement(
                     "div",
-                    null,
+                    {
+                      key: tipoKey,
+                      className:
+                        "bg-white rounded-surface border border-slate-200 shadow-surface overflow-hidden",
+                    },
                     React.createElement(
-                      "span",
-                      {
-                        className: `text-xs font-bold px-2 py-0.5 rounded-control border mr-2 ${tInfo.badge}`,
-                      },
-                      tInfo.short,
-                    ),
-                    React.createElement(
-                      "span",
-                      { className: "text-sm font-bold text-[#0f172a]" },
-                      tInfo.label,
-                    ),
-                    React.createElement(
-                      "span",
-                      { className: "text-xs text-slate-500 ml-2" },
-                      "(",
-                      group.length,
-                      " expedientes)",
-                    ),
-                  ),
-                ),
-                React.createElement(
-                  "div",
-                  { className: "divide-y divide-slate-100" },
-                  group.map((m) => {
-                    const isParent = m.hijos.length > 0;
-                    const expanded = Boolean(expandedParents[m.id]);
-                    return React.createElement(
                       "div",
-                      { key: m.id, className: "p-3.5 hover:bg-slate-50/70" },
+                      {
+                        className:
+                          "bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between",
+                      },
                       React.createElement(
                         "div",
-                        {
-                          className:
-                            "flex flex-wrap items-center justify-between gap-2",
-                        },
+                        null,
                         React.createElement(
+                          "span",
+                          {
+                            className: `text-xs font-bold px-2 py-0.5 rounded-control border mr-2 ${tInfo.badge}`,
+                          },
+                          tInfo.short,
+                        ),
+                        React.createElement(
+                          "span",
+                          { className: "text-sm font-bold text-[#0f172a]" },
+                          tInfo.label,
+                        ),
+                        React.createElement(
+                          "span",
+                          { className: "text-xs text-slate-500 ml-2" },
+                          "(",
+                          group.length,
+                          " expedientes)",
+                        ),
+                      ),
+                    ),
+                    React.createElement(
+                      "div",
+                      { className: "divide-y divide-slate-100" },
+                      group.map((m) => {
+                        const isParent = m.hijos.length > 0;
+                        const expanded = Boolean(expandedParents[m.id]);
+                        return React.createElement(
                           "div",
                           {
-                            className:
-                              "flex items-center gap-2.5 flex-1 min-w-[260px]",
+                            key: m.id,
+                            className: "p-3.5 hover:bg-slate-50/70",
                           },
-                          isParent
-                            ? React.createElement(
-                                "button",
-                                {
-                                  type: "button",
-                                  "aria-label": expanded
-                                    ? `Colapsar funciones hijas de ${m.nombre}`
-                                    : `Expandir funciones hijas de ${m.nombre}`,
-                                  "aria-expanded": expanded,
-                                  onClick: () =>
-                                    setExpandedParents((p) => ({
-                                      ...{ ...{}, ...p },
-                                      ...{ [m.id]: !p[m.id] },
-                                    })),
-                                  className:
-                                    "p-1 rounded-control bg-slate-100 hover:bg-slate-200 text-slate-700",
-                                },
-                                expanded
-                                  ? React.createElement(ChevronDown, {
-                                      className: "w-4 h-4",
-                                    })
-                                  : React.createElement(ChevronRight, {
-                                      className: "w-4 h-4",
-                                    }),
-                              )
-                            : React.createElement("span", { className: "w-6" }),
                           React.createElement(
                             "div",
-                            null,
+                            {
+                              className:
+                                "flex flex-wrap items-center justify-between gap-2",
+                            },
                             React.createElement(
-                              "button",
+                              "div",
                               {
-                                onClick: () =>
-                                  setDrawerTarget({
-                                    masterId: m.id,
-                                    childId: null,
-                                  }),
                                 className:
-                                  "font-bold text-sm text-[#0f172a] hover:text-[#1e3a8a] text-left",
+                                  "flex items-center gap-2.5 flex-1 min-w-[260px]",
                               },
-                              m.nombre,
+                              isParent
+                                ? React.createElement(
+                                    "button",
+                                    {
+                                      type: "button",
+                                      "aria-label": expanded
+                                        ? `Colapsar funciones hijas de ${m.nombre}`
+                                        : `Expandir funciones hijas de ${m.nombre}`,
+                                      "aria-expanded": expanded,
+                                      onClick: () =>
+                                        setExpandedParents((p) => ({
+                                          ...{ ...{}, ...p },
+                                          ...{ [m.id]: !p[m.id] },
+                                        })),
+                                      className:
+                                        "p-1 rounded-control bg-slate-100 hover:bg-slate-200 text-slate-700",
+                                    },
+                                    expanded
+                                      ? React.createElement(ChevronDown, {
+                                          className: "w-4 h-4",
+                                        })
+                                      : React.createElement(ChevronRight, {
+                                          className: "w-4 h-4",
+                                        }),
+                                  )
+                                : React.createElement("span", {
+                                    className: "w-6",
+                                  }),
+                              React.createElement(
+                                "div",
+                                null,
+                                React.createElement(
+                                  "button",
+                                  {
+                                    onClick: () =>
+                                      setDrawerTarget({
+                                        masterId: m.id,
+                                        childId: null,
+                                      }),
+                                    className:
+                                      "font-bold text-sm text-[#0f172a] hover:text-[#1e3a8a] text-left",
+                                  },
+                                  m.nombre,
+                                ),
+                                React.createElement(
+                                  "div",
+                                  { className: "text-xs text-slate-500" },
+                                  m.startDate === m.endDate
+                                    ? m.startDate
+                                    : `${m.startDate} al ${m.endDate}`,
+                                  " \xB7 ",
+                                  m.escenario,
+                                  isParent &&
+                                    React.createElement(
+                                      "span",
+                                      {
+                                        className:
+                                          "ml-2 font-semibold text-indigo-700",
+                                      },
+                                      "(",
+                                      m.hijos.length,
+                                      " funciones hijas)",
+                                    ),
+                                ),
+                              ),
                             ),
                             React.createElement(
                               "div",
-                              { className: "text-xs text-slate-500" },
-                              m.startDate === m.endDate
-                                ? m.startDate
-                                : `${m.startDate} al ${m.endDate}`,
-                              " \xB7 ",
-                              m.escenario,
-                              isParent &&
-                                React.createElement(
-                                  "span",
-                                  {
-                                    className:
-                                      "ml-2 font-semibold text-indigo-700",
+                              { className: "flex items-center gap-2" },
+                              React.createElement(
+                                "span",
+                                {
+                                  className:
+                                    "text-xs font-bold text-slate-700 tabular-nums",
+                                },
+                                isParent ? "Marco Padre:" : "Avance:",
+                                " ",
+                                m.metrics.porcentaje,
+                                "%",
+                              ),
+                              React.createElement(
+                                "button",
+                                {
+                                  onClick: () => {
+                                    setOficioTargetId(m.id);
+                                    setActiveTab("oficios");
                                   },
-                                  "(",
-                                  m.hijos.length,
-                                  " funciones hijas)",
-                                ),
+                                  className:
+                                    "px-2.5 py-1 rounded-control text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900",
+                                },
+                                isParent ? "Oficio Consolidado" : "Oficio",
+                              ),
+                              React.createElement(
+                                "button",
+                                {
+                                  onClick: () =>
+                                    setDrawerTarget({
+                                      masterId: m.id,
+                                      childId: null,
+                                    }),
+                                  className:
+                                    "px-2.5 py-1 rounded-control text-xs font-bold bg-[#1e3a8a] hover:bg-blue-800 text-white",
+                                },
+                                "Auditar",
+                              ),
                             ),
                           ),
-                        ),
-                        React.createElement(
-                          "div",
-                          { className: "flex items-center gap-2" },
-                          React.createElement(
-                            "span",
-                            { className: "text-xs font-bold text-slate-700 tabular-nums" },
-                            isParent ? "Marco Padre:" : "Avance:",
-                            " ",
-                            m.metrics.porcentaje,
-                            "%",
-                          ),
-                          React.createElement(
-                            "button",
-                            {
-                              onClick: () => {
-                                setOficioTargetId(m.id);
-                                setActiveTab("oficios");
-                              },
-                              className:
-                                "px-2.5 py-1 rounded-control text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900",
-                            },
-                            isParent ? "Oficio Consolidado" : "Oficio",
-                          ),
-                          React.createElement(
-                            "button",
-                            {
-                              onClick: () =>
-                                setDrawerTarget({
-                                  masterId: m.id,
-                                  childId: null,
-                                }),
-                              className:
-                                "px-2.5 py-1 rounded-control text-xs font-bold bg-[#1e3a8a] hover:bg-blue-800 text-white",
-                            },
-                            "Auditar",
-                          ),
-                        ),
-                      ),
-                      isParent &&
-                        expanded &&
-                        React.createElement(
-                          "div",
-                          {
-                            className:
-                              "mt-3 ml-8 border border-slate-200 rounded-control overflow-hidden",
-                          },
-                          React.createElement(
-                            "table",
-                            { className: "w-full text-left text-xs" },
+                          isParent &&
+                            expanded &&
                             React.createElement(
-                              "thead",
+                              "div",
                               {
                                 className:
-                                  "bg-slate-100 text-slate-600 uppercase text-xs",
+                                  "mt-3 ml-8 border border-slate-200 rounded-control overflow-hidden",
                               },
                               React.createElement(
-                                "tr",
-                                null,
+                                "table",
+                                { className: "w-full text-left text-xs" },
                                 React.createElement(
-                                  "th",
-                                  { className: "py-2 px-3" },
-                                  "Fecha",
-                                ),
-                                React.createElement(
-                                  "th",
-                                  { className: "py-2 px-3" },
-                                  "Funci\xF3n Hija / Parada",
-                                ),
-                                React.createElement(
-                                  "th",
-                                  { className: "py-2 px-3" },
-                                  "PULEP",
-                                ),
-                                React.createElement(
-                                  "th",
-                                  { className: "py-2 px-3" },
-                                  "Estado / Vigencia",
-                                ),
-                                React.createElement(
-                                  "th",
-                                  { className: "py-2 px-3 text-right" },
-                                  "Acci\xF3n",
-                                ),
-                              ),
-                            ),
-                            React.createElement(
-                              "tbody",
-                              {
-                                className: "divide-y divide-slate-100 bg-white",
-                              },
-                              m.hijos.map((h) =>
-                                React.createElement(
-                                  "tr",
-                                  { key: h.id, className: "hover:bg-slate-50" },
+                                  "thead",
+                                  {
+                                    className:
+                                      "bg-slate-100 text-slate-600 uppercase text-xs",
+                                  },
                                   React.createElement(
-                                    "td",
-                                    {
-                                      className:
-                                        "py-2 px-3 font-mono tabular-nums text-slate-600 whitespace-nowrap",
-                                    },
-                                    h.fecha,
-                                  ),
-                                  React.createElement(
-                                    "td",
-                                    { className: "py-2 px-3" },
+                                    "tr",
+                                    null,
                                     React.createElement(
-                                      "div",
-                                      {
-                                        className:
-                                          "font-semibold text-[#0f172a]",
-                                      },
-                                      h.nombre,
+                                      "th",
+                                      { className: "py-2 px-3" },
+                                      "Fecha",
                                     ),
                                     React.createElement(
-                                      "div",
-                                      {
-                                        className: "text-xs text-slate-500",
-                                      },
-                                      h.escenario,
+                                      "th",
+                                      { className: "py-2 px-3" },
+                                      "Funci\xF3n Hija / Parada",
+                                    ),
+                                    React.createElement(
+                                      "th",
+                                      { className: "py-2 px-3" },
+                                      "PULEP",
+                                    ),
+                                    React.createElement(
+                                      "th",
+                                      { className: "py-2 px-3" },
+                                      "Estado / Vigencia",
+                                    ),
+                                    React.createElement(
+                                      "th",
+                                      { className: "py-2 px-3 text-right" },
+                                      "Acci\xF3n",
                                     ),
                                   ),
-                                  React.createElement(
-                                    "td",
-                                    {
-                                      className:
-                                        "py-2 px-3 font-mono tabular-nums text-xs text-slate-600",
-                                    },
-                                    h.pulepCode || "\u2014",
-                                  ),
-                                  React.createElement(
-                                    "td",
-                                    { className: "py-2 px-3" },
-                                    h.externalJurisdiction
-                                      ? React.createElement(
-                                          "span",
+                                ),
+                                React.createElement(
+                                  "tbody",
+                                  {
+                                    className:
+                                      "divide-y divide-slate-100 bg-white",
+                                  },
+                                  m.hijos.map((h) =>
+                                    React.createElement(
+                                      "tr",
+                                      {
+                                        key: h.id,
+                                        className: "hover:bg-slate-50",
+                                      },
+                                      React.createElement(
+                                        "td",
+                                        {
+                                          className:
+                                            "py-2 px-3 font-mono tabular-nums text-slate-600 whitespace-nowrap",
+                                        },
+                                        h.fecha,
+                                      ),
+                                      React.createElement(
+                                        "td",
+                                        { className: "py-2 px-3" },
+                                        React.createElement(
+                                          "div",
                                           {
                                             className:
-                                              "text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200",
+                                              "font-semibold text-[#0f172a]",
                                           },
-                                          "Jurisdicci\xF3n Externa",
-                                        )
-                                      : h.metrics.coverageAlerts > 0
-                                        ? React.createElement(
-                                            "span",
-                                            {
-                                              className:
-                                                "text-xs font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300",
-                                            },
-                                            "Sin cobertura del Padre",
-                                          )
-                                        : React.createElement(
-                                            "span",
-                                            {
-                                              className: `font-bold tabular-nums ${h.metrics.apto ? "text-emerald-700" : "text-rose-700"}`,
-                                            },
-                                            h.metrics.porcentaje,
-                                            "% (",
-                                            h.metrics.bloqueosCriticos,
-                                            " bloq.)",
-                                          ),
-                                  ),
-                                  React.createElement(
-                                    "td",
-                                    { className: "py-2 px-3 text-right" },
-                                    React.createElement(
-                                      "button",
-                                      {
-                                        onClick: () =>
-                                          setDrawerTarget({
-                                            masterId: m.id,
-                                            childId: h.id,
-                                          }),
-                                        className:
-                                          "text-[#1e3a8a] font-bold hover:underline",
-                                      },
-                                      "Abrir Hijo",
+                                          h.nombre,
+                                        ),
+                                        React.createElement(
+                                          "div",
+                                          {
+                                            className: "text-xs text-slate-500",
+                                          },
+                                          h.escenario,
+                                        ),
+                                      ),
+                                      React.createElement(
+                                        "td",
+                                        {
+                                          className:
+                                            "py-2 px-3 font-mono tabular-nums text-xs text-slate-600",
+                                        },
+                                        h.pulepCode || "\u2014",
+                                      ),
+                                      React.createElement(
+                                        "td",
+                                        { className: "py-2 px-3" },
+                                        h.externalJurisdiction
+                                          ? React.createElement(
+                                              "span",
+                                              {
+                                                className:
+                                                  "text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200",
+                                              },
+                                              "Jurisdicci\xF3n Externa",
+                                            )
+                                          : h.metrics.coverageAlerts > 0
+                                            ? React.createElement(
+                                                "span",
+                                                {
+                                                  className:
+                                                    "text-xs font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300",
+                                                },
+                                                "Sin cobertura del Padre",
+                                              )
+                                            : React.createElement(
+                                                "span",
+                                                {
+                                                  className: `font-bold tabular-nums ${h.metrics.apto ? "text-emerald-700" : "text-rose-700"}`,
+                                                },
+                                                h.metrics.porcentaje,
+                                                "% (",
+                                                h.metrics.bloqueosCriticos,
+                                                " bloq.)",
+                                              ),
+                                      ),
+                                      React.createElement(
+                                        "td",
+                                        { className: "py-2 px-3 text-right" },
+                                        React.createElement(
+                                          "button",
+                                          {
+                                            onClick: () =>
+                                              setDrawerTarget({
+                                                masterId: m.id,
+                                                childId: h.id,
+                                              }),
+                                            className:
+                                              "text-[#1e3a8a] font-bold hover:underline",
+                                          },
+                                          "Abrir Hijo",
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    );
-                  }),
-                ),
-              );
-            }),
+                        );
+                      }),
+                    ),
+                  );
+                }),
         ),
       activeTab === "matriz" &&
         React.createElement(
@@ -2351,7 +2405,8 @@ Alcald\xEDa de Manizales`;
                   "aria-label": "Página anterior",
                   disabled: matrixPage <= 1,
                   onClick: () => setMatrixPage((p) => p - 1),
-                  className: "p-1 border rounded-control bg-white disabled:opacity-40",
+                  className:
+                    "p-1 border rounded-control bg-white disabled:opacity-40",
                 },
                 React.createElement(ChevronLeft, { className: "w-4 h-4" }),
               ),
@@ -2362,7 +2417,8 @@ Alcald\xEDa de Manizales`;
                   "aria-label": "Página siguiente",
                   disabled: matrixPage >= matrixTotalPages,
                   onClick: () => setMatrixPage((p) => p + 1),
-                  className: "p-1 border rounded-control bg-white disabled:opacity-40",
+                  className:
+                    "p-1 border rounded-control bg-white disabled:opacity-40",
                 },
                 React.createElement(ChevronRight, { className: "w-4 h-4" }),
               ),
@@ -2382,161 +2438,163 @@ Alcald\xEDa de Manizales`;
                 },
                 React.createElement(
                   "table",
-              { className: "w-full border-collapse text-xs" },
-              React.createElement(
-                "thead",
-                { className: "bg-[#0f172a] text-white sticky top-0 z-20" },
-                React.createElement(
-                  "tr",
-                  null,
+                  { className: "w-full border-collapse text-xs" },
                   React.createElement(
-                    "th",
-                    {
-                      className:
-                        "sticky left-0 z-30 bg-[#0f172a] text-left px-3 py-2.5 min-w-[260px] border-r border-white/15",
-                    },
-                    "Expediente / Funci\xF3n Hija",
-                  ),
-                  React.createElement(
-                    "th",
-                    {
-                      className:
-                        "px-2 py-2.5 text-center border-r border-white/15",
-                    },
-                    "%",
-                  ),
-                  activeCatalog.map((r) =>
+                    "thead",
+                    { className: "bg-[#0f172a] text-white sticky top-0 z-20" },
                     React.createElement(
-                      "th",
-                      {
-                        key: r.id,
-                        title: `${r.id}: ${r.name}`,
-                        className:
-                          "px-1 py-2 text-center border-r border-white/10 min-w-[40px]",
-                      },
+                      "tr",
+                      null,
                       React.createElement(
-                        "div",
-                        { className: "flex flex-col items-center" },
-                        React.createElement("span", null, r.id),
-                        r.critical &&
-                          React.createElement("span", {
-                            className:
-                              "w-1.5 h-1.5 rounded-full bg-rose-400 mt-0.5",
-                          }),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              React.createElement(
-                "tbody",
-                { className: "divide-y divide-slate-200" },
-                paginatedMatrix.map((row) =>
-                  React.createElement(
-                    "tr",
-                    { key: row.key, className: "hover:bg-slate-50" },
-                    React.createElement(
-                      "td",
-                      {
-                        className:
-                          "sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200",
-                      },
-                      React.createElement(
-                        "button",
+                        "th",
                         {
-                          onClick: () => {
-                            let _a;
-                            return setDrawerTarget({
-                              masterId: row.master.id,
-                              childId:
-                                ((_a = row.child) == null ? void 0 : _a.id) ||
-                                null,
-                            });
-                          },
-                          className: "text-left block w-full group",
-                        },
-                        React.createElement(
-                          "div",
-                          {
-                            className:
-                              "font-bold text-[#0f172a] group-hover:text-[#1e3a8a] truncate max-w-[240px]",
-                          },
-                          row.label,
-                        ),
-                        React.createElement(
-                          "div",
-                          {
-                            className:
-                              "text-xs text-slate-500 tabular-nums truncate max-w-[240px]",
-                          },
-                          row.sublabel,
-                        ),
-                      ),
-                    ),
-                    React.createElement(
-                      "td",
-                      {
-                        className:
-                          "px-2 py-2 text-center font-bold tabular-nums border-r border-slate-200",
-                      },
-                      row.metrics.porcentaje,
-                      "%",
-                    ),
-                    activeCatalog.map((r) => {
-                      const res = resolveReqState(
-                        row.child || row.master,
-                        r,
-                        row.child ? row.master : null,
-                      );
-                      const st = ESTADOS[res.estado] || ESTADOS.na;
-                      const nextSt =
-                        ESTADO_CYCLE[
-                          (ESTADO_CYCLE.indexOf(res.estado) + 1) %
-                            ESTADO_CYCLE.length
-                        ];
-                      return React.createElement(
-                        "td",
-                        {
-                          key: r.id,
                           className:
-                            "p-1 text-center border-r border-slate-100",
+                            "sticky left-0 z-30 bg-[#0f172a] text-left px-3 py-2.5 min-w-[260px] border-r border-white/15",
                         },
+                        "Expediente / Funci\xF3n Hija",
+                      ),
+                      React.createElement(
+                        "th",
+                        {
+                          className:
+                            "px-2 py-2.5 text-center border-r border-white/15",
+                        },
+                        "%",
+                      ),
+                      activeCatalog.map((r) =>
                         React.createElement(
-                          "button",
+                          "th",
                           {
-                            onClick: () => {
-                              let _a, _b;
-                              if (res.inherited) {
-                                setDrawerTarget({
+                            key: r.id,
+                            title: `${r.id}: ${r.name}`,
+                            className:
+                              "px-1 py-2 text-center border-r border-white/10 min-w-[40px]",
+                          },
+                          React.createElement(
+                            "div",
+                            { className: "flex flex-col items-center" },
+                            React.createElement("span", null, r.id),
+                            r.critical &&
+                              React.createElement("span", {
+                                className:
+                                  "w-1.5 h-1.5 rounded-full bg-rose-400 mt-0.5",
+                              }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  React.createElement(
+                    "tbody",
+                    { className: "divide-y divide-slate-200" },
+                    paginatedMatrix.map((row) =>
+                      React.createElement(
+                        "tr",
+                        { key: row.key, className: "hover:bg-slate-50" },
+                        React.createElement(
+                          "td",
+                          {
+                            className:
+                              "sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200",
+                          },
+                          React.createElement(
+                            "button",
+                            {
+                              onClick: () => {
+                                let _a;
+                                return setDrawerTarget({
                                   masterId: row.master.id,
                                   childId:
                                     ((_a = row.child) == null
                                       ? void 0
                                       : _a.id) || null,
                                 });
-                              } else {
-                                handleReqChange(
-                                  row.master.id,
-                                  ((_b = row.child) == null ? void 0 : _b.id) ||
-                                    null,
-                                  r.id,
-                                  { estado: nextSt },
-                                );
-                              }
+                              },
+                              className: "text-left block w-full group",
                             },
-                            title: `${r.id}: ${st.label}${res.inherited ? " (Heredado del Padre - clic para abrir)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
-                            "aria-label": `${r.id} ${r.name}: ${st.label}${res.inherited ? " (Heredado del Padre)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
-                            className: `w-7 h-7 rounded-control font-bold border motion-safe:transition ${res.coverageAlert ? "bg-amber-200 text-amber-950 border-amber-500" : st.cellClass} ${res.inherited ? "border-dashed opacity-85" : ""}`,
-                          },
-                          res.coverageAlert ? "\u26A0" : st.symbol,
+                            React.createElement(
+                              "div",
+                              {
+                                className:
+                                  "font-bold text-[#0f172a] group-hover:text-[#1e3a8a] truncate max-w-[240px]",
+                              },
+                              row.label,
+                            ),
+                            React.createElement(
+                              "div",
+                              {
+                                className:
+                                  "text-xs text-slate-500 tabular-nums truncate max-w-[240px]",
+                              },
+                              row.sublabel,
+                            ),
+                          ),
                         ),
-                      );
-                    }),
+                        React.createElement(
+                          "td",
+                          {
+                            className:
+                              "px-2 py-2 text-center font-bold tabular-nums border-r border-slate-200",
+                          },
+                          row.metrics.porcentaje,
+                          "%",
+                        ),
+                        activeCatalog.map((r) => {
+                          const res = resolveReqState(
+                            row.child || row.master,
+                            r,
+                            row.child ? row.master : null,
+                          );
+                          const st = ESTADOS[res.estado] || ESTADOS.na;
+                          const nextSt =
+                            ESTADO_CYCLE[
+                              (ESTADO_CYCLE.indexOf(res.estado) + 1) %
+                                ESTADO_CYCLE.length
+                            ];
+                          return React.createElement(
+                            "td",
+                            {
+                              key: r.id,
+                              className:
+                                "p-1 text-center border-r border-slate-100",
+                            },
+                            React.createElement(
+                              "button",
+                              {
+                                onClick: () => {
+                                  let _a, _b;
+                                  if (res.inherited) {
+                                    setDrawerTarget({
+                                      masterId: row.master.id,
+                                      childId:
+                                        ((_a = row.child) == null
+                                          ? void 0
+                                          : _a.id) || null,
+                                    });
+                                  } else {
+                                    handleReqChange(
+                                      row.master.id,
+                                      ((_b = row.child) == null
+                                        ? void 0
+                                        : _b.id) || null,
+                                      r.id,
+                                      { estado: nextSt },
+                                    );
+                                  }
+                                },
+                                title: `${r.id}: ${st.label}${res.inherited ? " (Heredado del Padre - clic para abrir)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
+                                "aria-label": `${r.id} ${r.name}: ${st.label}${res.inherited ? " (Heredado del Padre)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
+                                className: `w-7 h-7 rounded-control font-bold border motion-safe:transition ${res.coverageAlert ? "bg-amber-200 text-amber-950 border-amber-500" : st.cellClass} ${res.inherited ? "border-dashed opacity-85" : ""}`,
+                              },
+                              res.coverageAlert ? "\u26A0" : st.symbol,
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
         ),
       activeTab === "oficios" &&
         (() => {
@@ -2620,55 +2678,57 @@ Alcald\xEDa de Manizales`;
                       className:
                         "bg-[#0f172a] text-white px-5 py-3 flex items-center justify-between flex-wrap gap-2",
                     },
-                React.createElement(
-                  "span",
-                  { className: "text-sm font-bold" },
-                  "Borrador Oficial \u2014 Secretar\xEDa del Interior",
-                ),
-                React.createElement(
-                  "div",
-                  { className: "flex gap-2" },
+                    React.createElement(
+                      "span",
+                      { className: "text-sm font-bold" },
+                      "Borrador Oficial \u2014 Secretar\xEDa del Interior",
+                    ),
+                    React.createElement(
+                      "div",
+                      { className: "flex gap-2" },
+                      React.createElement(
+                        "button",
+                        {
+                          onClick: () => {
+                            let _a;
+                            (_a = navigator.clipboard) == null
+                              ? void 0
+                              : _a.writeText(text);
+                            showToast("Oficio copiado al portapapeles.");
+                          },
+                          className:
+                            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold bg-white/15 hover:bg-white/25",
+                        },
+                        React.createElement(Copy, { className: "w-3.5 h-3.5" }),
+                        " Copiar",
+                      ),
+                      React.createElement(
+                        "button",
+                        {
+                          onClick: () => window.print(),
+                          className:
+                            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold bg-emerald-700 hover:bg-emerald-800",
+                        },
+                        React.createElement(Printer, {
+                          className: "w-3.5 h-3.5",
+                        }),
+                        " Imprimir / PDF",
+                      ),
+                    ),
+                  ),
                   React.createElement(
-                    "button",
-                    {
-                      onClick: () => {
-                        let _a;
-                        (_a = navigator.clipboard) == null
-                          ? void 0
-                          : _a.writeText(text);
-                        showToast("Oficio copiado al portapapeles.");
+                    "div",
+                    { className: "p-5" },
+                    React.createElement(
+                      "pre",
+                      {
+                        className:
+                          "whitespace-pre-wrap font-mono tabular-nums text-xs bg-slate-50 border border-slate-200 rounded-surface p-5 text-slate-800 leading-relaxed",
                       },
-                      className:
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold bg-white/15 hover:bg-white/25",
-                    },
-                    React.createElement(Copy, { className: "w-3.5 h-3.5" }),
-                    " Copiar",
+                      text,
+                    ),
                   ),
-                  React.createElement(
-                    "button",
-                    {
-                      onClick: () => window.print(),
-                      className:
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold bg-emerald-700 hover:bg-emerald-800",
-                    },
-                    React.createElement(Printer, { className: "w-3.5 h-3.5" }),
-                    " Imprimir / PDF",
-                  ),
-                ),
-              ),
-              React.createElement(
-                "div",
-                { className: "p-5" },
-                React.createElement(
-                  "pre",
-                  {
-                    className:
-                      "whitespace-pre-wrap font-mono tabular-nums text-xs bg-slate-50 border border-slate-200 rounded-surface p-5 text-slate-800 leading-relaxed",
-                  },
-                  text,
-                ),
-              ),
-            )
+                )
               : renderEmptyState(
                   "No hay expedientes disponibles para generar un oficio.",
                   "Probá restaurar la base o crear un expediente.",
@@ -2851,59 +2911,62 @@ Alcald\xEDa de Manizales`;
                           ),
                         )
                       : adminFilteredMasters.map((m) =>
-                        React.createElement(
-                          "tr",
-                          { key: m.id, className: "hover:bg-slate-50" },
                           React.createElement(
-                            "td",
-                            { className: "py-2 px-3" },
+                            "tr",
+                            { key: m.id, className: "hover:bg-slate-50" },
                             React.createElement(
-                              "span",
-                              {
-                                className: `text-xs font-bold px-2 py-0.5 rounded-control border ${EXPEDIENTE_TYPES[m.tipo].badge}`,
-                              },
-                              EXPEDIENTE_TYPES[m.tipo].short,
+                              "td",
+                              { className: "py-2 px-3" },
+                              React.createElement(
+                                "span",
+                                {
+                                  className: `text-xs font-bold px-2 py-0.5 rounded-control border ${EXPEDIENTE_TYPES[m.tipo].badge}`,
+                                },
+                                EXPEDIENTE_TYPES[m.tipo].short,
+                              ),
                             ),
-                          ),
-                          React.createElement(
-                            "td",
-                            {
-                              className:
-                                "py-2 px-3 font-semibold text-[#0f172a]",
-                            },
-                            m.nombre,
-                          ),
-                          React.createElement(
-                            "td",
-                            { className: "py-2 px-3 font-mono tabular-nums text-slate-600" },
-                            m.startDate === m.endDate
-                              ? m.startDate
-                              : `${m.startDate} \u2192 ${m.endDate}`,
-                          ),
-                          React.createElement(
-                            "td",
-                            { className: "py-2 px-3 text-slate-600" },
-                            m.escenario,
-                          ),
-                          React.createElement(
-                            "td",
-                            { className: "py-2 px-3 text-right space-x-1" },
                             React.createElement(
-                              "button",
+                              "td",
                               {
-                                type: "button",
-                                "aria-label": `Eliminar expediente ${m.nombre}`,
-                                onClick: () => setDeleteConfirm(m.id),
                                 className:
-                                  "p-1.5 rounded-control bg-rose-50 hover:bg-rose-100 text-rose-700",
+                                  "py-2 px-3 font-semibold text-[#0f172a]",
                               },
-                              React.createElement(Trash2, {
-                                className: "w-3.5 h-3.5",
-                              }),
+                              m.nombre,
+                            ),
+                            React.createElement(
+                              "td",
+                              {
+                                className:
+                                  "py-2 px-3 font-mono tabular-nums text-slate-600",
+                              },
+                              m.startDate === m.endDate
+                                ? m.startDate
+                                : `${m.startDate} \u2192 ${m.endDate}`,
+                            ),
+                            React.createElement(
+                              "td",
+                              { className: "py-2 px-3 text-slate-600" },
+                              m.escenario,
+                            ),
+                            React.createElement(
+                              "td",
+                              { className: "py-2 px-3 text-right space-x-1" },
+                              React.createElement(
+                                "button",
+                                {
+                                  type: "button",
+                                  "aria-label": `Eliminar expediente ${m.nombre}`,
+                                  onClick: () => setDeleteConfirm(m.id),
+                                  className:
+                                    "p-1.5 rounded-control bg-rose-50 hover:bg-rose-100 text-rose-700",
+                                },
+                                React.createElement(Trash2, {
+                                  className: "w-3.5 h-3.5",
+                                }),
+                              ),
                             ),
                           ),
                         ),
-                      ),
                   ),
                 ),
               ),
@@ -3029,75 +3092,75 @@ Alcald\xEDa de Manizales`;
                       "Agregá un requisito con el formulario superior.",
                     )
                   : catalog.map((r) =>
-                  React.createElement(
-                    "div",
-                    {
-                      key: r.id,
-                      className:
-                        "border border-slate-200 rounded-control p-3 flex flex-wrap items-center justify-between gap-2 text-xs",
-                    },
-                    React.createElement(
-                      "div",
-                      {
-                        className:
-                          "flex items-center gap-2 flex-1 min-w-[240px]",
-                      },
                       React.createElement(
-                        "span",
+                        "div",
                         {
+                          key: r.id,
                           className:
-                            "font-mono tabular-nums font-bold px-2 py-0.5 rounded-control bg-[#0f172a] text-white",
+                            "border border-slate-200 rounded-control p-3 flex flex-wrap items-center justify-between gap-2 text-xs",
                         },
-                        r.id,
-                      ),
-                      React.createElement(
-                        "span",
-                        { className: "font-semibold text-slate-800" },
-                        r.name,
+                        React.createElement(
+                          "div",
+                          {
+                            className:
+                              "flex items-center gap-2 flex-1 min-w-[240px]",
+                          },
+                          React.createElement(
+                            "span",
+                            {
+                              className:
+                                "font-mono tabular-nums font-bold px-2 py-0.5 rounded-control bg-[#0f172a] text-white",
+                            },
+                            r.id,
+                          ),
+                          React.createElement(
+                            "span",
+                            { className: "font-semibold text-slate-800" },
+                            r.name,
+                          ),
+                        ),
+                        React.createElement(
+                          "div",
+                          { className: "flex items-center gap-2" },
+                          React.createElement(
+                            "span",
+                            {
+                              className:
+                                "px-2 py-0.5 rounded-control bg-indigo-50 text-indigo-800 font-semibold",
+                            },
+                            "Marco: ",
+                            r.scope,
+                          ),
+                          React.createElement(
+                            "span",
+                            {
+                              className:
+                                "px-2 py-0.5 rounded-control bg-amber-50 text-amber-800 font-semibold",
+                            },
+                            "Itin: ",
+                            r.itinerantScope,
+                          ),
+                          React.createElement(
+                            "button",
+                            {
+                              onClick: () =>
+                                setCatalog((prev) =>
+                                  prev.map((x) =>
+                                    x.id === r.id
+                                      ? {
+                                          ...{ ...{}, ...x },
+                                          ...{ critical: !x.critical },
+                                        }
+                                      : x,
+                                  ),
+                                ),
+                              className: `px-2 py-0.5 rounded-full font-bold border ${r.critical ? "bg-rose-100 text-rose-700 border-rose-300" : "bg-slate-100 text-slate-600 border-slate-200"}`,
+                            },
+                            r.critical ? "BLOQUEANTE" : "Est\xE1ndar",
+                          ),
+                        ),
                       ),
                     ),
-                    React.createElement(
-                      "div",
-                      { className: "flex items-center gap-2" },
-                      React.createElement(
-                        "span",
-                        {
-                          className:
-                            "px-2 py-0.5 rounded-control bg-indigo-50 text-indigo-800 font-semibold",
-                        },
-                        "Marco: ",
-                        r.scope,
-                      ),
-                      React.createElement(
-                        "span",
-                        {
-                          className:
-                            "px-2 py-0.5 rounded-control bg-amber-50 text-amber-800 font-semibold",
-                        },
-                        "Itin: ",
-                        r.itinerantScope,
-                      ),
-                      React.createElement(
-                        "button",
-                        {
-                          onClick: () =>
-                            setCatalog((prev) =>
-                              prev.map((x) =>
-                                x.id === r.id
-                                  ? {
-                                      ...{ ...{}, ...x },
-                                      ...{ critical: !x.critical },
-                                    }
-                                  : x,
-                              ),
-                            ),
-                          className: `px-2 py-0.5 rounded-full font-bold border ${r.critical ? "bg-rose-100 text-rose-700 border-rose-300" : "bg-slate-100 text-slate-600 border-slate-200"}`,
-                        },
-                        r.critical ? "BLOQUEANTE" : "Est\xE1ndar",
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ),
         ),
@@ -4011,7 +4074,10 @@ Alcald\xEDa de Manizales`;
           },
           React.createElement(
             "h3",
-            { id: "crud-modal-title", className: "text-sm font-bold text-[#0f172a]" },
+            {
+              id: "crud-modal-title",
+              className: "text-sm font-bold text-[#0f172a]",
+            },
             "Nuevo Expediente Maestro",
           ),
           React.createElement("input", {
@@ -4148,7 +4214,8 @@ Alcald\xEDa de Manizales`;
               "button",
               {
                 onClick: () => setCrudModal(null),
-                className: "px-4 py-2 rounded-control bg-slate-100 font-semibold",
+                className:
+                  "px-4 py-2 rounded-control bg-slate-100 font-semibold",
               },
               "Cancelar",
             ),
@@ -4208,7 +4275,10 @@ Alcald\xEDa de Manizales`;
           },
           React.createElement(
             "h3",
-            { id: "delete-modal-title", className: "text-sm font-bold text-rose-700" },
+            {
+              id: "delete-modal-title",
+              className: "text-sm font-bold text-rose-700",
+            },
             "Eliminar Expediente Maestro",
           ),
           React.createElement(
@@ -4269,7 +4339,10 @@ Alcald\xEDa de Manizales`;
           },
           React.createElement(
             "h3",
-            { id: "reset-modal-title", className: "text-sm font-bold text-[#0f172a]" },
+            {
+              id: "reset-modal-title",
+              className: "text-sm font-bold text-[#0f172a]",
+            },
             "Restaurar Base V13 (Jer\xE1rquico)",
           ),
           React.createElement(
