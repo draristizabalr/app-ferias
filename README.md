@@ -55,18 +55,19 @@ en el bundle.
 
 ## Scripts
 
-| Script                | Qué hace                                              |
-| --------------------- | ----------------------------------------------------- |
-| `bun run dev`         | Servidor de desarrollo (Next + Bun)                   |
-| `bun run build`       | Build de producción                                   |
-| `bun run start`       | Sirve el build de producción                          |
-| `bun test`            | Tests con el runner nativo de Bun                     |
-| `bun lint`            | Linter nativo de Bun                                  |
-| `bun fmt`             | Formateador nativo de Bun (`fmt:check` solo verifica) |
-| `bun run typecheck`   | `tsc --noEmit`                                        |
-| `bun run check`       | test + lint + fmt:check + typecheck                   |
-| `bun run db:setup`    | `prisma db push` + seed                               |
-| `bun run db:generate` | Regenera el cliente Prisma                            |
+| Script                  | Qué hace                                              |
+| ----------------------- | ----------------------------------------------------- |
+| `bun run dev`           | Servidor de desarrollo (Next + Bun)                   |
+| `bun run build`         | Build de producción                                   |
+| `bun run start`         | Sirve el build de producción                          |
+| `bun test`              | Tests con el runner nativo de Bun                     |
+| `bun lint`              | Linter nativo de Bun                                  |
+| `bun fmt`               | Formateador nativo de Bun (`fmt:check` solo verifica) |
+| `bun run typecheck`     | `tsc --noEmit`                                        |
+| `bun run check`         | test + lint + fmt:check + typecheck                   |
+| `bun run db:setup`      | `prisma db push` (local) + seed                       |
+| `bun run db:push:turso` | Aplica el schema a la base de `DATABASE_URL` (Turso)  |
+| `bun run db:generate`   | Regenera el cliente Prisma                            |
 
 ## Arquitectura
 
@@ -196,15 +197,20 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
    ```bash
    export DATABASE_URL="libsql://app-ferias-<org>.turso.io"
    export DATABASE_AUTH_TOKEN="<token>"
-   bun run db:push    # prisma db push vía el adapter definido en prisma.config.ts
-   bun run db:seed    # opcional: siembra la base V13
+   bun run db:push   # crea/verifica el schema en la base de DATABASE_URL
+   bun run db:seed         # opcional: siembra la base V13
    ```
+
+   `db:push` apunta a la misma base que la app (`DATABASE_URL`/`TURSO_DATABASE_URL` o
+   `prisma/dev.db`), aplica el DDL por el cliente libSQL (`prisma db push` rechaza
+   `libsql://` con `P1012`) y **verifica** que una tabla existente coincida con el
+   schema, fallando si difiere.
 
    Ese es el único paso que necesita credenciales productivas en tu máquina. Usá
    variables de shell (mueren al cerrar la terminal) o un archivo aparte e ignorado
-   como `.env.turso` cargado con `DOTENV_CONFIG_PATH=.env.turso bun run db:push`.
-   **No** las guardes en el `.env` que carga `bun run dev`: un `PUT /api/state` de
-   prueba escribiría en la base real.
+   como `.env.turso` cargado con `DATABASE_URL=... DATABASE_AUTH_TOKEN=...` exportadas
+   desde ahí. **No** las guardes en el `.env` que carga `bun run dev`: un `PUT /api/state`
+   de prueba escribiría en la base real.
 
 3. Variables de entorno en Vercel (Project → Settings → Environment Variables):
 
@@ -229,23 +235,23 @@ El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
 
 ### Variables de entorno: dónde vive cada una
 
-| Consumidor                           | De dónde lee                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------- |
-| App (`next dev` / `next start`)      | `.env`, `.env.local`, `.env.$NODE_ENV` (Next) y `.env` (Bun en `bun run`) |
-| CLI de Prisma (`db:push`, `db:seed`) | `.env` vía `dotenv/config` en `prisma.config.ts` (no lee `.env.local`)    |
-| Vercel                               | Environment Variables del proyecto en el panel; nunca el repo             |
+| Consumidor                                  | De dónde lee                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| App (`next dev` / `next start`)             | `.env`, `.env.local`, `.env.$NODE_ENV` (Next) y `.env` (Bun en `bun run`) |
+| `db:push:turso` y `db:seed` (`bun run ...`) | `.env` (Bun) o las variables exportadas en la shell                       |
+| CLI de Prisma (`db:push`)                   | No lee `DATABASE_URL`: apunta siempre a `prisma/dev.db`                   |
+| Vercel                                      | Environment Variables del proyecto en el panel; nunca el repo             |
 
 - **`.env`** (ignorado por git): el lugar para lo local. Hoy es opcional porque sin
   `DATABASE_URL` la app usa `prisma/dev.db`.
-- **`.env.turso`** o variables de shell: solo para el `db:push` / `db:seed` puntual
-  contra Turso. `.env.turso` también está ignorado.
+- **`.env.turso`** o variables de shell: solo para el `db:push:turso` / `db:seed`
+  puntual contra Turso. `.env.turso` también está ignorado.
 - **Panel de Vercel**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` y los
   opcionales `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Nada de esto va al repo.
 
-Ojo: escribe en **`.env`**, no en `.env.local`, cualquier variable que necesite el CLI
-(`dotenv/config` ignora `.env.local` y el CLI caería al default local). `.env`,
-`.env.local` y `.env.*.local` están en `.gitignore` para que ninguna credencial termine
-commiteada por accidente.
+`.env`, `.env.local` y `.env.*.local` están en `.gitignore` para que ninguna credencial
+termine commiteada por accidente. Ojo con `bun run`: Bun carga `.env` en los scripts, así
+que si ahí guardás la URL de Turso, `bun run dev` también la va a usar.
 
 ## App legada
 

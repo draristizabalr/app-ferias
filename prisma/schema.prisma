@@ -4,7 +4,10 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
+  // CLI-only placeholder: `prisma db push` always targets prisma/dev.db. The app,
+  // the seed and `db:push:turso` resolve the real target through the libSQL
+  // adapter (DATABASE_URL / TURSO_DATABASE_URL).
+  url      = "file:./dev.db"
 }
 
 model FeriaState {

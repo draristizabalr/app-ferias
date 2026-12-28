@@ -70,14 +70,14 @@ beforeAll(async () => {
   process.env.JWT_SECRET = "state-test-secret";
 
   const push = Bun.spawnSync({
-    cmd: ["bunx", "prisma", "db", "push", "--skip-generate"],
+    cmd: [process.execPath, "prisma/push.ts"],
     cwd: process.cwd(),
     env: { ...process.env, DATABASE_URL: url },
     stdout: "pipe",
     stderr: "pipe",
   });
   if (push.exitCode !== 0) {
-    throw new Error(`prisma db push falló: ${push.stderr.toString()}`);
+    throw new Error(`prisma/push.ts falló: ${push.stderr.toString()}`);
   }
 
   const [stateRoute, resetRoute, db] = await Promise.all([
