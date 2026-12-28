@@ -95,7 +95,11 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            aria-busy={submitting}
+            className="space-y-4"
+          >
             <label className="block">
               <span className="text-xs font-semibold text-slate-700">
                 Usuario

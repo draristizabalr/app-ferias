@@ -130,6 +130,10 @@ src/
    "Restaurar V13" actualiza el estado local (que se persiste igual que cualquier
    cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor y
    exige JWT + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación).
+6. En la UI, la cabecera agrupa exportar/importar/restaurar en el menú «Datos»; las
+   tarjetas KPI muestran el contexto activo (pestaña y filtros), las vistas sin datos
+   tienen estado vacío explícito, el gate inicial muestra un skeleton y las animaciones
+   respetan `prefers-reduced-motion`.
 
 ## Tests y verificación
 

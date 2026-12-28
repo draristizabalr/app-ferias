@@ -120,6 +120,99 @@ interface CrudModalState {
   };
 }
 
+const MAIN_TABS = [
+  {
+    id: "agenda",
+    label: "Agenda D\xEDa a D\xEDa",
+    short: "Agenda",
+    icon: Calendar,
+  },
+  {
+    id: "maestros",
+    label: "Expedientes Maestros (Padre\u2013Hijo)",
+    short: "Maestros",
+    icon: FolderTree,
+  },
+  { id: "matriz", label: "Matriz Heatmap", short: "Matriz", icon: Grid3x3 },
+  {
+    id: "oficios",
+    label: "Generador de Oficios",
+    short: "Oficios",
+    icon: FileText,
+  },
+  { id: "admin", label: "Administraci\xF3n Global", short: "Admin", icon: Settings },
+];
+const MAIN_TAB_OPTIONS = MAIN_TABS.map((t) => ({
+  value: t.id,
+  elementId: `tab-${t.id}`,
+}));
+const ADMIN_TAB_OPTIONS = [
+  { value: "eventos", elementId: "admin-tab-eventos" },
+  { value: "catalogo", elementId: "admin-tab-catalogo" },
+];
+const SEMAFORO_LABELS: Record<string, string> = {
+  bloqueado: "Con Bloqueantes Cr\xEDticos",
+  vigencia: "Con Alerta de Vigencia",
+  apto: "Aptos para Permiso (100%)",
+};
+
+function computeKpis(list: ComputedMaster[]) {
+  const totalMaestros = list.length;
+  let totalHijos = 0;
+  let aptos = 0;
+  let conBloqueantes = 0;
+  let alertasVigencia = 0;
+  let externos = 0;
+  list.forEach((m) => {
+    if (m.tipo === "continuo" || m.tipo === "unico") {
+      if (m.metrics.apto) aptos++;
+      if (m.metrics.bloqueosCriticos > 0) conBloqueantes++;
+      alertasVigencia += m.metrics.coverageAlerts;
+    } else {
+      alertasVigencia += m.metrics.coverageAlerts;
+      m.hijos.forEach((h) => {
+        totalHijos++;
+        if (h.externalJurisdiction) {
+          externos++;
+        } else {
+          if (h.metrics.apto) aptos++;
+          if (h.metrics.bloqueosCriticos > 0) conBloqueantes++;
+          alertasVigencia += h.metrics.coverageAlerts;
+        }
+      });
+    }
+  });
+  return {
+    totalMaestros,
+    totalHijos,
+    aptos,
+    conBloqueantes,
+    alertasVigencia,
+    externos,
+  };
+}
+
+function renderEmptyState(message: string, hint: string) {
+  return React.createElement(
+    "div",
+    {
+      role: "status",
+      className:
+        "rounded-surface border border-slate-200 bg-white p-6 text-center",
+    },
+    React.createElement(
+      "p",
+      { className: "text-sm font-semibold text-slate-700" },
+      message,
+    ),
+    React.createElement(
+      "p",
+      { className: "mt-1 text-xs text-slate-600" },
+      hint,
+    ),
+  );
+}
+
 export default function FeriaApp({
   initialState,
   initialRevision,
@@ -140,6 +233,9 @@ export default function FeriaApp({
   const revisionRef = React.useRef(initialRevision);
 
   const [activeTab, setActiveTab] = React.useState("agenda");
+  const [saveStatus, setSaveStatus] = React.useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const [selectedDate, setSelectedDate] = React.useState("2027-01-09");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterTipo, setFilterTipo] = React.useState("ALL");
@@ -166,6 +262,7 @@ export default function FeriaApp({
   const [crudModal, setCrudModal] = React.useState<CrudModalState | null>(null);
   const [deleteConfirm, setDeleteConfirm] = React.useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = React.useState(false);
+  const [dataMenuOpen, setDataMenuOpen] = React.useState(false);
   const [newReqForm, setNewReqForm] = React.useState<{
     name: string;
     shortName: string;
@@ -186,6 +283,8 @@ export default function FeriaApp({
     type: string;
   } | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const dataMenuButtonRef = React.useRef<HTMLButtonElement>(null);
+  const dataMenuRef = React.useRef<HTMLDivElement>(null);
   const showToast = (msg: string, type: "success" | "error" = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3200);
@@ -209,6 +308,7 @@ export default function FeriaApp({
         "If-Match": revisionRef.current,
         Authorization: `Bearer ${token}`,
       };
+      setSaveStatus("saving");
       fetch("/api/state", {
         method: "PUT",
         headers,
@@ -225,6 +325,7 @@ export default function FeriaApp({
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const saved = (await res.json()) as { updatedAt: string };
           revisionRef.current = saved.updatedAt;
+          setSaveStatus("saved");
         })
         .catch((err) => {
           if (
@@ -232,6 +333,7 @@ export default function FeriaApp({
             (err.name === "AbortError" || err.message === "401")
           )
             return;
+          setSaveStatus("error");
           const conflict = err instanceof Error && err.message === "409";
           showToast(
             conflict
@@ -265,41 +367,12 @@ export default function FeriaApp({
       };
     });
   }, [masters, catalog]);
-  const kpis = React.useMemo(() => {
-    const totalMaestros = mastersComputed.length;
-    let totalHijos = 0;
-    let aptos = 0;
-    let conBloqueantes = 0;
-    let alertasVigencia = 0;
-    let externos = 0;
-    mastersComputed.forEach((m) => {
-      if (m.tipo === "continuo" || m.tipo === "unico") {
-        if (m.metrics.apto) aptos++;
-        if (m.metrics.bloqueosCriticos > 0) conBloqueantes++;
-        alertasVigencia += m.metrics.coverageAlerts;
-      } else {
-        alertasVigencia += m.metrics.coverageAlerts;
-        m.hijos.forEach((h) => {
-          totalHijos++;
-          if (h.externalJurisdiction) {
-            externos++;
-          } else {
-            if (h.metrics.apto) aptos++;
-            if (h.metrics.bloqueosCriticos > 0) conBloqueantes++;
-            alertasVigencia += h.metrics.coverageAlerts;
-          }
-        });
-      }
-    });
-    return {
-      totalMaestros,
-      totalHijos,
-      aptos,
-      conBloqueantes,
-      alertasVigencia,
-      externos,
-    };
-  }, [mastersComputed]);
+  const adminFilteredMasters = React.useMemo(() => {
+    const q = adminSearch.toLowerCase();
+    return mastersComputed.filter((m) =>
+      `${m.nombre} ${m.escenario}`.toLowerCase().includes(q),
+    );
+  }, [mastersComputed, adminSearch]);
   const getAgendaItemsForDate = React.useCallback(
     (dateStr: string): AgendaItem[] => {
       const items: AgendaItem[] = [];
@@ -456,6 +529,141 @@ export default function FeriaApp({
     });
     return rows;
   }, [mastersComputed, filterTipo, filterPerfil, hideExternal, searchQuery]);
+  const maestrosFiltered = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return mastersComputed.filter((m) => {
+      if (filterTipo !== "ALL" && m.tipo !== filterTipo) return false;
+      if (!q) return true;
+      const hay =
+        `${m.nombre} ${m.escenario} ${m.hijos.map((h) => h.nombre).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [mastersComputed, filterTipo, searchQuery]);
+  const scopedMasters = React.useMemo(() => {
+    if (activeTab === "agenda") {
+      const ids = new Set(agendaFilteredItems.map((item) => item.masterId));
+      return mastersComputed.filter((m) => ids.has(m.id));
+    }
+    if (activeTab === "maestros") {
+      return maestrosFiltered;
+    }
+    if (activeTab === "matriz") {
+      const ids = new Set(matrixRows.map((row) => row.master.id));
+      return mastersComputed.filter((m) => ids.has(m.id));
+    }
+    if (activeTab === "oficios") {
+      const target = mastersComputed.find((m) => m.id === oficioTargetId);
+      return target ? [target] : mastersComputed;
+    }
+    if (activeTab === "admin") {
+      const q = adminSearch.trim().toLowerCase();
+      if (!q) return mastersComputed;
+      return mastersComputed.filter((m) => {
+        const hay =
+          `${m.nombre} ${m.escenario} ${m.metadatos?.radicadoGed ?? ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    return mastersComputed;
+  }, [
+    activeTab,
+    agendaFilteredItems,
+    maestrosFiltered,
+    filterTipo,
+    searchQuery,
+    matrixRows,
+    oficioTargetId,
+    adminSearch,
+    mastersComputed,
+  ]);
+  const kpis = React.useMemo(() => computeKpis(scopedMasters), [scopedMasters]);
+  const scopedTipoBreakdown = React.useMemo(() => {
+    const counts: Record<ExpedienteTipo, number> = {
+      continuo: 0,
+      marco_funciones: 0,
+      itinerante: 0,
+      unico: 0,
+    };
+    scopedMasters.forEach((m) => {
+      counts[m.tipo]++;
+    });
+    return `${counts.continuo} Cont \xB7 ${counts.marco_funciones} Marco \xB7 ${counts.itinerante} Itin \xB7 ${counts.unico} \xDAnic`;
+  }, [scopedMasters]);
+  const contextCaption = React.useMemo(() => {
+    const tabLabel =
+      MAIN_TABS.find((t) => t.id === activeTab)?.label || "Dashboard";
+    const parts: string[] = [];
+    if (activeTab === "agenda") {
+      const dateLabel =
+        FERIA_DATES.find((d) => d.date === selectedDate)?.label || selectedDate;
+      parts.push(`Contexto: ${tabLabel}`, dateLabel);
+      if (searchQuery.trim()) parts.push(`B\xFAsqueda: ${searchQuery.trim()}`);
+      if (filterTipo !== "ALL")
+        parts.push(
+          `Tipo: ${EXPEDIENTE_TYPES[filterTipo as ExpedienteTipo]?.label || filterTipo}`,
+        );
+      if (filterPerfil !== "ALL")
+        parts.push(`Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`);
+      if (filterSemaforo !== "ALL")
+        parts.push(
+          `Sem\xE1foro: ${SEMAFORO_LABELS[filterSemaforo] || filterSemaforo}`,
+        );
+      if (hideExternal) parts.push("Ocultar jurisdicci\xF3n externa");
+      return parts.join(" \xB7 ");
+    }
+    if (activeTab === "maestros") {
+      if (!searchQuery.trim() && filterTipo === "ALL")
+        return "Contexto: Todos los expedientes";
+      parts.push(`Contexto: ${tabLabel}`);
+      if (searchQuery.trim()) parts.push(`B\xFAsqueda: ${searchQuery.trim()}`);
+      if (filterTipo !== "ALL")
+        parts.push(
+          `Tipo: ${EXPEDIENTE_TYPES[filterTipo as ExpedienteTipo]?.label || filterTipo}`,
+        );
+      return parts.join(" \xB7 ");
+    }
+    if (activeTab === "matriz") {
+      if (
+        !searchQuery.trim() &&
+        filterTipo === "ALL" &&
+        filterPerfil === "ALL" &&
+        !hideExternal
+      )
+        return "Contexto: Todos los expedientes";
+      parts.push(`Contexto: ${tabLabel}`);
+      if (searchQuery.trim()) parts.push(`B\xFAsqueda: ${searchQuery.trim()}`);
+      if (filterTipo !== "ALL")
+        parts.push(
+          `Tipo: ${EXPEDIENTE_TYPES[filterTipo as ExpedienteTipo]?.label || filterTipo}`,
+        );
+      if (filterPerfil !== "ALL")
+        parts.push(`Perfil: ${PERFILES_MAP[filterPerfil]?.label || filterPerfil}`);
+      if (hideExternal) parts.push("Ocultar jurisdicci\xF3n externa");
+      return parts.join(" \xB7 ");
+    }
+    if (activeTab === "oficios") {
+      const target = mastersComputed.find((m) => m.id === oficioTargetId);
+      if (!target) return "Contexto: Todos los expedientes";
+      return `Contexto: ${tabLabel} \xB7 ${target.nombre}`;
+    }
+    if (activeTab === "admin") {
+      const q = adminSearch.trim();
+      if (!q) return "Contexto: Todos los expedientes";
+      return `Contexto: ${tabLabel} \xB7 B\xFAsqueda: ${q}`;
+    }
+    return "Contexto: Todos los expedientes";
+  }, [
+    activeTab,
+    selectedDate,
+    searchQuery,
+    filterTipo,
+    filterPerfil,
+    filterSemaforo,
+    hideExternal,
+    oficioTargetId,
+    adminSearch,
+    mastersComputed,
+  ]);
   React.useEffect(
     () => setMatrixPage(1),
     [filterTipo, filterPerfil, hideExternal, searchQuery],
@@ -862,11 +1070,90 @@ Alcald\xEDa de Manizales`;
   const resetDialogRef = useDialogA11y(confirmResetOpen, () =>
     setConfirmResetOpen(false),
   );
+  React.useEffect(() => {
+    if (!dataMenuOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (dataMenuRef.current?.contains(target)) return;
+      if (dataMenuButtonRef.current?.contains(target)) return;
+      setDataMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => document.removeEventListener("mousedown", handleMouseDown);
+  }, [dataMenuOpen]);
+  React.useEffect(() => {
+    if (!dataMenuOpen) return;
+    const firstItem = dataMenuRef.current?.querySelector<HTMLElement>(
+      '[role="menuitem"]',
+    );
+    firstItem?.focus();
+  }, [dataMenuOpen]);
+  const handleDataMenuKeyDown = (e: React.KeyboardEvent) => {
+    if (!dataMenuOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setDataMenuOpen(true);
+      }
+      return;
+    }
+    const menu = dataMenuRef.current;
+    if (!menu) return;
+    const items = Array.from(
+      menu.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const nextIndex =
+        currentIndex < 0 || currentIndex >= items.length - 1
+          ? 0
+          : currentIndex + 1;
+      items[nextIndex].focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prevIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+      items[prevIndex].focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setDataMenuOpen(false);
+      dataMenuButtonRef.current?.focus();
+    } else if (e.key === "Tab") {
+      setDataMenuOpen(false);
+      dataMenuButtonRef.current?.focus();
+    }
+  };
+  const handleTabKeyboard = (
+    e: React.KeyboardEvent<HTMLElement>,
+    options: { value: string; elementId: string }[],
+    activeValue: string,
+    activate: (value: string) => void,
+  ) => {
+    const currentIndex = options.findIndex((o) => o.value === activeValue);
+    if (currentIndex === -1) return;
+    let nextIndex = -1;
+    if (e.key === "ArrowRight") nextIndex = (currentIndex + 1) % options.length;
+    else if (e.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + options.length) % options.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = options.length - 1;
+    if (nextIndex === -1) return;
+    e.preventDefault();
+    const next = options[nextIndex];
+    activate(next.value);
+    document.getElementById(next.elementId)?.focus();
+  };
   return React.createElement(
     "div",
     {
       className:
-        "min-h-screen bg-[#f1f5f9] text-slate-800 font-sans flex flex-col",
+        "min-h-screen w-full bg-[#f1f5f9] text-slate-800 font-sans flex flex-col",
     },
     toast &&
       React.createElement(
@@ -888,7 +1175,7 @@ Alcald\xEDa de Manizales`;
       ),
     React.createElement(
       "header",
-      { className: "bg-[#0f172a] text-white shadow-raised sticky top-0 z-30" },
+      { className: "bg-[#0f172a] text-white shadow-raised top-0 z-30 sm:sticky" },
       React.createElement(
         "div",
         {
@@ -920,11 +1207,16 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "span",
                 {
-                  className:
-                    "inline-flex items-center gap-1 text-xs font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30",
+                  role: "status",
+                  "aria-live": "polite",
+                  className: `inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${saveStatus === "error" ? "bg-rose-500/20 text-rose-200 border-rose-400/30" : saveStatus === "saving" ? "bg-sky-500/20 text-sky-200 border-sky-400/30" : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"}`,
                 },
                 React.createElement(Save, { className: "w-3 h-3" }),
-                " Guardado autom\xE1tico",
+                saveStatus === "saving"
+                  ? "Guardando…"
+                  : saveStatus === "error"
+                    ? "Error al guardar"
+                    : "Guardado autom\xE1tico",
               ),
             ),
             React.createElement(
@@ -936,12 +1228,12 @@ Alcald\xEDa de Manizales`;
         ),
         React.createElement(
           "div",
-          { className: "flex items-center gap-2 flex-wrap" },
+          { className: "relative flex items-center gap-2 flex-wrap" },
           React.createElement(
             "button",
             {
               onClick: () => setDecretoModalOpen(true),
-              className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold border transition ${decretoInfo.color}`,
+              className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold border motion-safe:transition ${decretoInfo.color}`,
               title:
                 "Clic para actualizar estado del Decreto Municipal de Horarios Extendidos",
             },
@@ -956,38 +1248,97 @@ Alcald\xEDa de Manizales`;
           React.createElement(
             "button",
             {
-              onClick: handleExportCSV,
-              className:
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white",
-            },
-            React.createElement(Download, { className: "w-3.5 h-3.5" }),
-            " Excel/CSV",
-          ),
-          React.createElement(
-            "button",
-            {
-              onClick: handleExportJSON,
+              ref: dataMenuButtonRef,
+              id: "header-data-trigger",
+              type: "button",
+              "aria-haspopup": "menu",
+              "aria-expanded": dataMenuOpen,
+              "aria-controls": "header-data-menu",
+              onClick: () => setDataMenuOpen((prev) => !prev),
+              onKeyDown: handleDataMenuKeyDown,
               className:
                 "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15",
+              title: "Exportar, importar o restaurar datos",
             },
             React.createElement(Download, { className: "w-3.5 h-3.5" }),
-            " JSON",
+            "Datos",
+            React.createElement(ChevronDown, {
+              className: `w-3.5 h-3.5 motion-safe:transition-transform ${dataMenuOpen ? "rotate-180" : ""}`,
+            }),
           ),
-          React.createElement(
-            "button",
-            {
-              onClick: () => {
-                let _a;
-                return (_a = fileInputRef.current) == null
-                  ? void 0
-                  : _a.click();
+          dataMenuOpen &&
+            React.createElement(
+              "div",
+              {
+                ref: dataMenuRef,
+                id: "header-data-menu",
+                role: "menu",
+                "aria-labelledby": "header-data-trigger",
+                onKeyDown: handleDataMenuKeyDown,
+                className:
+                  "absolute right-0 top-full mt-2 w-56 z-50 bg-white text-slate-800 rounded-surface shadow-overlay border border-slate-200 py-1 flex flex-col",
               },
-              className:
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15",
-            },
-            React.createElement(Upload, { className: "w-3.5 h-3.5" }),
-            " Importar",
-          ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: () => {
+                    setDataMenuOpen(false);
+                    handleExportCSV();
+                  },
+                  className:
+                    "w-full text-left px-3 py-2 text-xs font-semibold hover:bg-slate-100 flex items-center gap-2 focus:bg-slate-100 focus:outline-none",
+                },
+                React.createElement(Download, { className: "w-3.5 h-3.5" }),
+                "Exportar Excel/CSV",
+              ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: () => {
+                    setDataMenuOpen(false);
+                    handleExportJSON();
+                  },
+                  className:
+                    "w-full text-left px-3 py-2 text-xs font-semibold hover:bg-slate-100 flex items-center gap-2 focus:bg-slate-100 focus:outline-none",
+                },
+                React.createElement(Download, { className: "w-3.5 h-3.5" }),
+                "Exportar JSON",
+              ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: () => {
+                    setDataMenuOpen(false);
+                    fileInputRef.current?.click();
+                  },
+                  className:
+                    "w-full text-left px-3 py-2 text-xs font-semibold hover:bg-slate-100 flex items-center gap-2 focus:bg-slate-100 focus:outline-none",
+                },
+                React.createElement(Upload, { className: "w-3.5 h-3.5" }),
+                "Importar JSON",
+              ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: () => {
+                    setDataMenuOpen(false);
+                    setConfirmResetOpen(true);
+                  },
+                  className:
+                    "w-full text-left px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 focus:bg-rose-50 focus:outline-none",
+                },
+                React.createElement(RotateCcw, { className: "w-3.5 h-3.5" }),
+                "Restaurar V13",
+              ),
+            ),
           React.createElement("input", {
             ref: fileInputRef,
             type: "file",
@@ -996,16 +1347,6 @@ Alcald\xEDa de Manizales`;
             onChange: handleImportJSON,
             className: "hidden",
           }),
-          React.createElement(
-            "button",
-            {
-              onClick: () => setConfirmResetOpen(true),
-              className:
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30",
-            },
-            React.createElement(RotateCcw, { className: "w-3.5 h-3.5" }),
-            " Restaurar V13",
-          ),
           React.createElement(
             "button",
             {
@@ -1033,34 +1374,34 @@ Alcald\xEDa de Manizales`;
             "aria-label": "Secciones principales",
             tabIndex: 0,
             className:
-              "max-w-[1660px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto",
+              "max-w-[1660px] w-full mx-auto px-4 sm:px-6 flex flex-wrap sm:flex-nowrap sm:overflow-x-auto items-center gap-0.5 sm:gap-1",
           },
-          [
-            { id: "agenda", label: "Agenda D\xEDa a D\xEDa", icon: Calendar },
-            {
-              id: "maestros",
-              label: "Expedientes Maestros (Padre\u2013Hijo)",
-              icon: FolderTree,
-            },
-            { id: "matriz", label: "Matriz Heatmap", icon: Grid3x3 },
-            { id: "oficios", label: "Generador de Oficios", icon: FileText },
-            { id: "admin", label: "Administraci\xF3n Global", icon: Settings },
-          ].map((t) => {
+          MAIN_TABS.map((t) => {
             const Icon2 = t.icon;
             const active = activeTab === t.id;
             return React.createElement(
               "button",
               {
                 key: t.id,
+                type: "button",
                 role: "tab",
                 id: `tab-${t.id}`,
+                "aria-label": t.label,
                 "aria-selected": active,
                 "aria-controls": `panel-${t.id}`,
+                tabIndex: active ? 0 : -1,
                 onClick: () => setActiveTab(t.id),
-                className: `px-3.5 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 border-b-2 transition whitespace-nowrap ${active ? "border-emerald-400 text-white bg-white/5" : "border-transparent text-slate-400 hover:text-white"}`,
+                onKeyDown: (e) =>
+                  handleTabKeyboard(e, MAIN_TAB_OPTIONS, activeTab, setActiveTab),
+                className: `px-2.5 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm font-semibold flex flex-1 sm:flex-none justify-center items-center gap-1.5 border-b-2 motion-safe:transition whitespace-nowrap ${active ? "border-emerald-400 text-white bg-white/5" : "border-transparent text-slate-400 hover:text-white"}`,
               },
-              React.createElement(Icon2, { className: "w-4 h-4" }),
-              t.label,
+              React.createElement(Icon2, { className: "w-4 h-4 shrink-0" }),
+              React.createElement("span", { className: "sm:hidden" }, t.short),
+              React.createElement(
+                "span",
+                { className: "hidden sm:inline" },
+                t.label,
+              ),
             );
           }),
         ),
@@ -1072,6 +1413,11 @@ Alcald\xEDa de Manizales`;
         className:
           "max-w-[1660px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5",
       },
+      React.createElement(
+        "p",
+        { className: "text-xs font-semibold text-slate-600" },
+        contextCaption,
+      ),
       React.createElement(
         "section",
         { className: "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" },
@@ -1094,7 +1440,7 @@ Alcald\xEDa de Manizales`;
           React.createElement(
             "div",
             { className: "text-xs text-slate-500" },
-            "31 Cont \xB7 7 Marco \xB7 5 Itin \xB7 41 \xDAnic",
+            scopedTipoBreakdown,
           ),
         ),
         React.createElement(
@@ -1238,7 +1584,7 @@ Alcald\xEDa de Manizales`;
                   {
                     key: d.date,
                     onClick: () => setSelectedDate(d.date),
-                    className: `px-3 py-2 rounded-control text-xs font-semibold border transition whitespace-nowrap flex items-center gap-1.5 ${active ? "bg-[#1e3a8a] text-white border-[#1e3a8a]" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}`,
+                    className: `px-3 py-2 rounded-control text-xs font-semibold border motion-safe:transition whitespace-nowrap flex items-center gap-1.5 ${active ? "bg-[#1e3a8a] text-white border-[#1e3a8a]" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}`,
                   },
                   React.createElement("span", null, d.label),
                   React.createElement(
@@ -1371,13 +1717,18 @@ Alcald\xEDa de Manizales`;
               ),
             ),
           ),
-          React.createElement(
-            "div",
-            {
-              className:
-                "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5",
-            },
-            agendaFilteredItems.map((item) => {
+          agendaFilteredItems.length === 0
+            ? renderEmptyState(
+                "No hay eventos para esta fecha con los filtros aplicados.",
+                "Probá cambiar la fecha o quitar filtros.",
+              )
+            : React.createElement(
+                "div",
+                {
+                  className:
+                    "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5",
+                },
+                agendaFilteredItems.map((item) => {
               const typeInfo = EXPEDIENTE_TYPES[item.tipo];
               const m = item.metrics;
               return React.createElement(
@@ -1393,7 +1744,7 @@ Alcald\xEDa de Manizales`;
                     setExpandedReqId(null);
                   },
                   className:
-                    "w-full text-left bg-white rounded-surface border border-slate-200 hover:border-[#1e3a8a] shadow-surface hover:shadow-raised transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
+                    "w-full text-left bg-white rounded-surface border border-slate-200 hover:border-[#1e3a8a] shadow-surface hover:shadow-raised motion-safe:transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
                 },
                 React.createElement(
                   "div",
@@ -1616,18 +1967,18 @@ Alcald\xEDa de Manizales`;
               ),
             ),
           ),
-          ["marco_funciones", "itinerante", "continuo", "unico"]
-            .filter((t) => filterTipo === "ALL" || filterTipo === t)
-            .map((tipoKey) => {
-              const group = mastersComputed.filter((m) => {
-                if (m.tipo !== tipoKey) return false;
-                const q = searchQuery.trim().toLowerCase();
-                if (!q) return true;
-                const hay =
-                  `${m.nombre} ${m.escenario} ${m.hijos.map((h) => h.nombre).join(" ")}`.toLowerCase();
-                return hay.includes(q);
-              });
-              if (group.length === 0) return null;
+          maestrosFiltered.length === 0
+            ? renderEmptyState(
+                "No hay expedientes que coincidan con la búsqueda o el filtro de tipo.",
+                "Probá limpiar la búsqueda o seleccionar otro tipo.",
+              )
+            : ["marco_funciones", "itinerante", "continuo", "unico"]
+                .filter((t) => filterTipo === "ALL" || filterTipo === t)
+                .map((tipoKey) => {
+                  const group = maestrosFiltered.filter(
+                    (m) => m.tipo === tipoKey,
+                  );
+                  if (group.length === 0) return null;
               const tInfo = EXPEDIENTE_TYPES[tipoKey as ExpedienteTipo];
               return React.createElement(
                 "div",
@@ -2025,15 +2376,20 @@ Alcald\xEDa de Manizales`;
               ),
             ),
           ),
-          React.createElement(
-            "div",
-            {
-              tabIndex: 0,
-              "aria-label": "Tabla matriz de requisitos",
-              className: "overflow-x-auto max-h-[65vh]",
-            },
-            React.createElement(
-              "table",
+          matrixRows.length === 0
+            ? renderEmptyState(
+                "No hay filas para los filtros seleccionados.",
+                "Probá ajustar la búsqueda o los filtros.",
+              )
+            : React.createElement(
+                "div",
+                {
+                  tabIndex: 0,
+                  "aria-label": "Tabla matriz de requisitos",
+                  className: "overflow-x-auto max-h-[65vh]",
+                },
+                React.createElement(
+                  "table",
               { className: "w-full border-collapse text-xs" },
               React.createElement(
                 "thead",
@@ -2178,7 +2534,7 @@ Alcald\xEDa de Manizales`;
                             },
                             title: `${r.id}: ${st.label}${res.inherited ? " (Heredado del Padre - clic para abrir)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
                             "aria-label": `${r.id} ${r.name}: ${st.label}${res.inherited ? " (Heredado del Padre)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
-                            className: `w-7 h-7 rounded-control font-bold border transition ${res.coverageAlert ? "bg-amber-200 text-amber-950 border-amber-500" : st.cellClass} ${res.inherited ? "border-dashed opacity-85" : ""}`,
+                            className: `w-7 h-7 rounded-control font-bold border motion-safe:transition ${res.coverageAlert ? "bg-amber-200 text-amber-950 border-amber-500" : st.cellClass} ${res.inherited ? "border-dashed opacity-85" : ""}`,
                           },
                           res.coverageAlert ? "\u26A0" : st.symbol,
                         ),
@@ -2259,18 +2615,19 @@ Alcald\xEDa de Manizales`;
                   "Abrir Expediente en Drawer",
                 ),
             ),
-            React.createElement(
-              "div",
-              {
-                className:
-                  "lg:col-span-2 bg-white rounded-surface border border-slate-200 shadow-surface overflow-hidden",
-              },
-              React.createElement(
-                "div",
-                {
-                  className:
-                    "bg-[#0f172a] text-white px-5 py-3 flex items-center justify-between flex-wrap gap-2",
-                },
+            targetMaster
+              ? React.createElement(
+                  "div",
+                  {
+                    className:
+                      "lg:col-span-2 bg-white rounded-surface border border-slate-200 shadow-surface overflow-hidden",
+                  },
+                  React.createElement(
+                    "div",
+                    {
+                      className:
+                        "bg-[#0f172a] text-white px-5 py-3 flex items-center justify-between flex-wrap gap-2",
+                    },
                 React.createElement(
                   "span",
                   { className: "text-sm font-bold" },
@@ -2319,7 +2676,11 @@ Alcald\xEDa de Manizales`;
                   text,
                 ),
               ),
-            ),
+            )
+              : renderEmptyState(
+                  "No hay expedientes disponibles para generar un oficio.",
+                  "Probá restaurar la base o crear un expediente.",
+                ),
           );
         })(),
       activeTab === "admin" &&
@@ -2337,7 +2698,7 @@ Alcald\xEDa de Manizales`;
               role: "tablist",
               "aria-label": "Secciones de administración",
               className:
-                "flex items-center gap-2 border-b border-slate-200 pb-3",
+                "flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3",
             },
             React.createElement(
               "button",
@@ -2347,7 +2708,15 @@ Alcald\xEDa de Manizales`;
                 id: "admin-tab-eventos",
                 "aria-selected": adminSubTab === "eventos",
                 "aria-controls": "admin-panel-eventos",
+                tabIndex: adminSubTab === "eventos" ? 0 : -1,
                 onClick: () => setAdminSubTab("eventos"),
+                onKeyDown: (e) =>
+                  handleTabKeyboard(
+                    e,
+                    ADMIN_TAB_OPTIONS,
+                    adminSubTab,
+                    setAdminSubTab,
+                  ),
                 className: `px-4 py-2 rounded-control text-xs font-bold ${adminSubTab === "eventos" ? "bg-[#0f172a] text-white" : "bg-white border border-slate-200"}`,
               },
               "Expedientes Maestros (",
@@ -2362,7 +2731,15 @@ Alcald\xEDa de Manizales`;
                 id: "admin-tab-catalogo",
                 "aria-selected": adminSubTab === "catalogo",
                 "aria-controls": "admin-panel-catalogo",
+                tabIndex: adminSubTab === "catalogo" ? 0 : -1,
                 onClick: () => setAdminSubTab("catalogo"),
+                onKeyDown: (e) =>
+                  handleTabKeyboard(
+                    e,
+                    ADMIN_TAB_OPTIONS,
+                    adminSubTab,
+                    setAdminSubTab,
+                  ),
                 className: `px-4 py-2 rounded-control text-xs font-bold ${adminSubTab === "catalogo" ? "bg-[#0f172a] text-white" : "bg-white border border-slate-200"}`,
               },
               "Cat\xE1logo Global de Requisitos (",
@@ -2468,13 +2845,20 @@ Alcald\xEDa de Manizales`;
                   React.createElement(
                     "tbody",
                     { className: "divide-y divide-slate-100" },
-                    masters
-                      .filter((m) =>
-                        `${m.nombre} ${m.escenario}`
-                          .toLowerCase()
-                          .includes(adminSearch.toLowerCase()),
-                      )
-                      .map((m) =>
+                    adminFilteredMasters.length === 0
+                      ? React.createElement(
+                          "tr",
+                          null,
+                          React.createElement(
+                            "td",
+                            { colSpan: 5, className: "p-4" },
+                            renderEmptyState(
+                              "No hay eventos que coincidan con la búsqueda.",
+                              "Probá con otro término de búsqueda.",
+                            ),
+                          ),
+                        )
+                      : adminFilteredMasters.map((m) =>
                         React.createElement(
                           "tr",
                           { key: m.id, className: "hover:bg-slate-50" },
@@ -2647,7 +3031,12 @@ Alcald\xEDa de Manizales`;
                   "aria-label": "Catálogo global de requisitos",
                   className: "space-y-2",
                 },
-                catalog.map((r) =>
+                catalog.length === 0
+                  ? renderEmptyState(
+                      "El catálogo de requisitos está vacío.",
+                      "Agregá un requisito con el formulario superior.",
+                    )
+                  : catalog.map((r) =>
                   React.createElement(
                     "div",
                     {
@@ -3288,7 +3677,7 @@ Alcald\xEDa de Manizales`;
                                     r.id,
                                     { estado: st.key },
                                   ),
-                                className: `px-2 py-1 rounded-control text-xs font-semibold border transition ${res.estado === st.key ? st.activeBtn : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"} ${res.inherited ? "cursor-not-allowed opacity-80" : ""}`,
+                                className: `px-2 py-1 rounded-control text-xs font-semibold border motion-safe:transition ${res.estado === st.key ? st.activeBtn : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"} ${res.inherited ? "cursor-not-allowed opacity-80" : ""}`,
                               },
                               st.short,
                             ),

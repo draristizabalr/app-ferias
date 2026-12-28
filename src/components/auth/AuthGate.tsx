@@ -111,14 +111,54 @@ export default function AuthGate() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0b1220] text-white flex items-center justify-center px-4">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto w-12 h-12 rounded-surface bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15">
-          <Building2 className="w-6 h-6" />
+    <main
+      aria-busy={status.kind === "checking" ? true : undefined}
+      className={`min-h-screen bg-[#0b1220] text-white px-4 ${
+        status.kind === "checking"
+          ? "py-6"
+          : "flex items-center justify-center"
+      }`}
+    >
+      {status.kind === "checking" ? (
+        <div className="mx-auto w-full max-w-[1200px] space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-surface bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15 shrink-0">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <p role="status" className="text-sm font-semibold text-slate-200">
+                Verificando sesión…
+              </p>
+              <p className="text-xs text-slate-400">
+                Cargando los datos de la feria
+              </p>
+            </div>
+          </div>
+          <div aria-hidden="true" className="space-y-5">
+            <div className="h-14 w-full rounded-surface bg-white/10 motion-safe:animate-pulse" />
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-24 rounded-surface bg-white/10 motion-safe:animate-pulse"
+                />
+              ))}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-64 rounded-surface bg-white/10 motion-safe:animate-pulse"
+                />
+              ))}
+            </div>
+          </div>
         </div>
-        {status.kind === "checking" ? (
-          <p className="mt-4 text-sm text-slate-300">Verificando sesión…</p>
-        ) : (
+      ) : (
+        <div className="w-full max-w-sm text-center">
+          <div className="mx-auto w-12 h-12 rounded-surface bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15">
+            <Building2 className="w-6 h-6" />
+          </div>
           <div className="mt-4 space-y-3">
             <p
               role="alert"
@@ -145,8 +185,8 @@ export default function AuthGate() {
               </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </main>
   );
 }
