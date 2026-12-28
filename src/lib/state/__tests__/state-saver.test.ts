@@ -185,10 +185,11 @@ test("un error del servidor avisa sin tocar la revisión", async () => {
   saver.requestSave();
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  expect(events[0]).toEqual({ type: "saving" });
+  expect(events[0]).toMatchObject({ type: "saving", context: "other" });
   expect(events[1]).toEqual({
     type: "error",
     message: "No se pudo guardar en el servidor.",
+    context: "other",
   });
   expect(saver.currentRevision).toBe("rev-1");
   expect(ifMatches).toEqual(["rev-1", "rev-1"]);
@@ -403,4 +404,81 @@ test("llama a fetch con el receiver global para no romper window.fetch", async (
   await saved;
 
   expect(receivers).toEqual([globalThis]);
+});
+
+test("propaga el contexto del formulario y conserva el último al coalescer", async () => {
+  const events: StateSaverEvent[] = [];
+  let current = payload("p1");
+  let releaseFirst = (_response: Response) => {};
+  const firstResponse = new Promise<Response>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let calls = 0;
+  let resolveDone = () => {};
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve;
+  });
+  const fetchImpl = (async () => {
+    calls++;
+    if (calls === 1) return firstResponse;
+    return jsonResponse({ updatedAt: "rev-3" });
+  }) as unknown as typeof fetch;
+
+  const saver = new StateSaver({
+    initialRevision: "rev-1",
+    getToken: () => "tok",
+    getPayload: () => current,
+    onEvent: (event) => {
+      events.push(event);
+      if (events.filter((e) => e.type === "saved").length === 2) resolveDone();
+    },
+    fetchImpl,
+  });
+
+  saver.requestSave("drawer");
+  current = payload("p2");
+  saver.requestSave("decreto");
+  saver.requestSave("other");
+  releaseFirst(jsonResponse({ updatedAt: "rev-2" }));
+  await done;
+
+  const saving = events.filter((e) => e.type === "saving");
+  const saved = events.filter((e) => e.type === "saved");
+  expect(saving.map((e) => e.context)).toEqual(["drawer", "other"]);
+  expect(saved.map((e) => e.context)).toEqual(["drawer", "other"]);
+  const tagOf = (event: StateSaverEvent) =>
+    event.type === "saved"
+      ? (event.payload.decreto as unknown as { tag: string }).tag
+      : null;
+  expect(tagOf(saved[0]!)).toBe("p1");
+  expect(tagOf(saved[1]!)).toBe("p2");
+});
+
+test("un error conserva el contexto del formulario que guardaba", async () => {
+  const events: StateSaverEvent[] = [];
+  let resolveError = () => {};
+  const error = new Promise<void>((resolve) => {
+    resolveError = resolve;
+  });
+  const fetchImpl = (async () =>
+    jsonResponse({ error: "Error interno" }, 500)) as unknown as typeof fetch;
+  const saver = new StateSaver({
+    initialRevision: "rev-1",
+    getToken: () => "tok",
+    getPayload: () => payload("p1"),
+    onEvent: (event) => {
+      events.push(event);
+      if (event.type === "error") resolveError();
+    },
+    fetchImpl,
+  });
+
+  saver.requestSave("drawer");
+  await error;
+
+  expect(events[1]).toEqual({
+    type: "error",
+    message: "No se pudo guardar en el servidor.",
+    context: "drawer",
+  });
 });

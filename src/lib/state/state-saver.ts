@@ -6,12 +6,19 @@ export type SavePayload = {
   decreto: FeriaState["decreto"];
 };
 
+export type SaveContext = "drawer" | "decreto" | "other";
+
 export type StateSaverEvent =
-  | { type: "saving" }
-  | { type: "saved"; updatedAt: string; payload: SavePayload }
+  | { type: "saving"; context: SaveContext; payload: SavePayload }
+  | {
+      type: "saved";
+      updatedAt: string;
+      payload: SavePayload;
+      context: SaveContext;
+    }
   | { type: "conflict"; state: SavePayload; updatedAt: string }
   | { type: "unauthorized" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; context: SaveContext };
 
 export interface StateSaverOptions {
   initialRevision: string;
@@ -31,12 +38,18 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
  * running are coalesced into the next request, sent with the revision returned
  * by the previous one. A 409 reloads the server state and its revision instead
  * of leaving the client stuck on a stale version.
+ *
+ * Each request carries the context of the form that triggered it; requests
+ * coalesced while a save is running keep only the latest context so every
+ * `saved`/`error` event describes the payload that was actually sent.
  */
 export class StateSaver {
   private revision: string;
   private running = false;
   private pending = false;
   private stopped = false;
+  private currentContext: SaveContext = "other";
+  private pendingContext: SaveContext = "other";
 
   private readonly getToken: () => string | null;
   private readonly getPayload: () => SavePayload;
@@ -58,24 +71,30 @@ export class StateSaver {
     return this.revision;
   }
 
-  requestSave(): void {
+  requestSave(context: SaveContext = "other"): void {
     if (this.stopped) return;
     if (this.running) {
       this.pending = true;
+      this.pendingContext = context;
       return;
     }
+    this.currentContext = context;
+    this.pendingContext = context;
     void this.flush();
   }
 
   private async flush(): Promise<void> {
     this.running = true;
+    let context = this.currentContext;
     try {
       do {
         this.pending = false;
-        await this.saveOnce();
+        context = this.currentContext;
+        await this.saveOnce(context);
+        this.currentContext = this.pendingContext;
       } while (this.pending && !this.stopped);
     } catch {
-      this.reportError();
+      this.reportError(context);
     } finally {
       this.running = false;
     }
@@ -88,6 +107,8 @@ export class StateSaver {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
     try {
+      // Call fetch through the global receiver: browsers reject `window.fetch`
+      // invoked with a class instance as `this` (TypeError: Illegal invocation).
       return await this.fetchImpl.call(globalThis, input, {
         ...init,
         signal: controller.signal,
@@ -105,15 +126,15 @@ export class StateSaver {
     }
   }
 
-  private async saveOnce(): Promise<void> {
+  private async saveOnce(context: SaveContext): Promise<void> {
     const token = this.getToken();
     if (!token) {
       this.stopped = true;
       this.onEvent({ type: "unauthorized" });
       return;
     }
-    this.onEvent({ type: "saving" });
     const payload = this.getPayload();
+    this.onEvent({ type: "saving", context, payload });
     let response: Response;
     try {
       response = await this.fetchWithTimeout("/api/state", {
@@ -126,7 +147,7 @@ export class StateSaver {
         body: JSON.stringify(payload),
       });
     } catch {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     if (response.status === 401) {
@@ -135,23 +156,31 @@ export class StateSaver {
       return;
     }
     if (response.status === 409) {
-      await this.recoverFromConflict(token);
+      await this.recoverFromConflict(token, context);
       return;
     }
     if (!response.ok) {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     const saved = await this.parseJson<{ updatedAt: string }>(response);
     if (!saved || typeof saved.updatedAt !== "string") {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     this.revision = saved.updatedAt;
-    this.onEvent({ type: "saved", updatedAt: saved.updatedAt, payload });
+    this.onEvent({
+      type: "saved",
+      updatedAt: saved.updatedAt,
+      payload,
+      context,
+    });
   }
 
-  private async recoverFromConflict(token: string): Promise<void> {
+  private async recoverFromConflict(
+    token: string,
+    context: SaveContext,
+  ): Promise<void> {
     this.pending = false;
     let response: Response;
     try {
@@ -160,7 +189,7 @@ export class StateSaver {
         cache: "no-store",
       });
     } catch {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     if (response.status === 401) {
@@ -169,14 +198,14 @@ export class StateSaver {
       return;
     }
     if (!response.ok) {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     const data = await this.parseJson<SavePayload & { updatedAt: string }>(
       response,
     );
     if (!data || typeof data.updatedAt !== "string") {
-      this.reportError();
+      this.reportError(context);
       return;
     }
     this.revision = data.updatedAt;
@@ -191,7 +220,7 @@ export class StateSaver {
     });
   }
 
-  private reportError(): void {
-    this.onEvent({ type: "error", message: SAVE_ERROR_MESSAGE });
+  private reportError(context: SaveContext): void {
+    this.onEvent({ type: "error", message: SAVE_ERROR_MESSAGE, context });
   }
 }
