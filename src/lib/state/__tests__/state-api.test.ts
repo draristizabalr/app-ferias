@@ -6,6 +6,7 @@ import { getTestDb } from "@/lib/__tests__/test-db";
 type Handlers = {
   stateRoute: typeof import("@/app/api/state/route");
   resetRoute: typeof import("@/app/api/state/reset/route");
+  historyRoute: typeof import("@/app/api/state/history/route");
 };
 
 let h: Handlers;
@@ -56,18 +57,27 @@ const requestState = (headers: Record<string, string> = authHeaders()) =>
     new Request("http://localhost/api/state", { method: "GET", headers }),
   );
 
+const getHistory = (headers: Record<string, string> = authHeaders()) =>
+  h.historyRoute.GET(
+    new Request("http://localhost/api/state/history", {
+      method: "GET",
+      headers,
+    }),
+  );
+
 const getState = () => requestState();
 
 beforeAll(async () => {
   process.env.JWT_SECRET = "state-test-secret";
   await getTestDb();
 
-  const [stateRoute, resetRoute] = await Promise.all([
+  const [stateRoute, resetRoute, historyRoute] = await Promise.all([
     import("@/app/api/state/route"),
     import("@/app/api/state/reset/route"),
+    import("@/app/api/state/history/route"),
   ]);
   token = createAuthToken("admin");
-  h = { stateRoute, resetRoute };
+  h = { stateRoute, resetRoute, historyRoute };
 });
 
 describe("GET /api/state", () => {
@@ -214,6 +224,98 @@ describe("POST /api/state/reset", () => {
 
     const persisted = await (await getState()).json();
     expect(persisted.masters[0].nombre).toBe("Bulevares Experiencia ILC");
+  });
+});
+
+describe("auditoría de cambios", () => {
+  it("registra el actor de INIT en la primera inicialización del estado", async () => {
+    const history = await (await getHistory()).json();
+    const oldest = history.changes.at(-1);
+    expect(oldest.action).toBe("INIT");
+    expect(oldest.username).toBe("admin");
+    expect(oldest.userId).toBeNull();
+  });
+
+  it("registra usuario y resumen en cada PUT y expone updatedBy", async () => {
+    const base = createInitialState();
+    const before = (await (await getHistory()).json()).changes.length;
+    revision = (await (await getState()).json()).updatedAt;
+    const res = await putState({
+      ...base,
+      decreto: { ...base.decreto, estado: "firmado" },
+    });
+    expect(res.status).toBe(200);
+    const saved = await res.json();
+    expect(saved.updatedBy).toBe("admin");
+
+    const history = await (await getHistory()).json();
+    expect(history.changes).toHaveLength(before + 1);
+    const latest = history.changes[0];
+    expect(latest.username).toBe("admin");
+    expect(latest.action).toBe("UPDATE");
+    expect(latest.summary.catalog).toEqual({
+      added: 0,
+      changed: 0,
+      removed: 0,
+    });
+    expect(latest.summary.decretoChanged).toBe(true);
+    expect(typeof latest.createdAt).toBe("string");
+
+    const persisted = await (await getState()).json();
+    expect(persisted.updatedBy).toBe("admin");
+  });
+
+  it("vincula userId cuando el JWT trae el id del usuario y registra RESET", async () => {
+    const { prisma } = await getTestDb();
+    const user = await prisma.user.create({
+      data: {
+        username: "operador",
+        passwordHash: "scrypt$placeholder",
+        role: "ADMIN",
+      },
+    });
+    const actorToken = createAuthToken(
+      "operador",
+      Math.floor(Date.now() / 1000),
+      user.id,
+    );
+    const headers = {
+      authorization: `Bearer ${actorToken}`,
+      "content-type": "application/json",
+    };
+
+    revision = (await (await getState()).json()).updatedAt;
+    const put = await putRaw(JSON.stringify(createInitialState()), {
+      ...headers,
+      "if-match": revision,
+    });
+    expect(put.status).toBe(200);
+
+    let latest = (await (await getHistory(headers)).json()).changes[0];
+    expect(latest.username).toBe("operador");
+    expect(latest.userId).toBe(user.id);
+    expect(latest.action).toBe("UPDATE");
+
+    const reset = await postReset(
+      { authorization: `Bearer ${actorToken}` },
+      RESET_BODY,
+    );
+    expect(reset.status).toBe(200);
+    latest = (await (await getHistory(headers)).json()).changes[0];
+    expect(latest.action).toBe("RESET");
+    expect(latest.userId).toBe(user.id);
+  });
+
+  it("exige JWT válido para consultar el historial", async () => {
+    const cases: Record<string, string>[] = [
+      {},
+      { authorization: "Bearer invalido" },
+    ];
+    for (const headers of cases) {
+      const res = await getHistory(headers);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "No autorizado" });
+    }
   });
 });
 

@@ -69,6 +69,10 @@ describe("prisma/seed.ts", () => {
 
     const states = await rows("SELECT id FROM FeriaState");
     expect(states).toHaveLength(1);
+    const changes = await rows("SELECT username, action FROM StateChange");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.username).toBe("admin");
+    expect(changes[0]!.action).toBe("SEED");
   });
 
   it("es idempotente: no duplica usuarios ni pisa la contraseña existente", async () => {
@@ -123,6 +127,12 @@ describe("prisma/seed.ts", () => {
             String(res.rows[0]!.passwordHash),
           ),
         ).toBe(true);
+        const changes = await client.execute(
+          "SELECT username, action FROM StateChange",
+        );
+        expect(changes.rows).toHaveLength(1);
+        expect(changes.rows[0]!.username).toBe("supervisor");
+        expect(changes.rows[0]!.action).toBe("SEED");
       } finally {
         client.close();
       }

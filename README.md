@@ -62,6 +62,24 @@ JWT_SECRET="secreto-largo-y-aleatorio" ADMIN_USERNAME="admin" ADMIN_PASSWORD="E&
 El token vive en `sessionStorage` (`feria_auth_token`), nunca en cookies ni en el
 bundle.
 
+### Auditoría de cambios
+
+Cada escritura de `FeriaState` (`INIT` al auto-inicializar, `UPDATE` en cada `PUT`,
+`RESET` desde `/api/state/reset`, `SEED` desde `db:seed`) registra una fila en
+`StateChange` dentro de la misma transacción que el guardado, con:
+
+- `userId` (FK a `User`, `null` si el token no trae `uid` o el usuario ya no existe)
+  y `username` como snapshot del actor.
+- `action` (`INIT` / `UPDATE` / `RESET` / `SEED`).
+- `summary`: resumen JSON del diff contra el estado anterior (altas/cambios/bajas de
+  catálogo, maestros e hijos, y si cambió el decreto).
+- `createdAt`.
+
+`GET /api/state` y `PUT /api/state` devuelven además `updatedBy` (el último usuario
+que escribió). `GET /api/state/history` (Bearer obligatorio) expone los últimos 50
+cambios, del más reciente al más viejo, con `{ action, username, userId, summary,
+createdAt }`.
+
 ## Scripts
 
 | Script                  | Qué hace                                              |
@@ -82,8 +100,8 @@ bundle.
 
 ```
 prisma/
-  schema.prisma          # modelo FeriaState (documento JSON: catalog/masters/decreto)
-  seed.ts                # siembra la base V13
+  schema.prisma          # modelos User, FeriaState (JSON catalog/masters/decreto), StateChange
+  seed.ts                # crea el usuario ADMIN inicial (idempotente) y siembra la base V13
 src/
   app/
     layout.tsx           # layout raíz
@@ -93,9 +111,10 @@ src/
     globals.css          # Tailwind 4 (tema CSS-first con @theme inline) + estilos base
     api/auth/login/route.ts   # POST -> valida credenciales ADMIN y emite JWT
     api/auth/me/route.ts      # GET  -> Bearer, devuelve usuario y expiración
-    api/state/route.ts        # GET  -> Bearer; estado actual (se auto-inicializa si está vacío)
-                              # PUT  -> Bearer + If-Match, valida (zod) y persiste
-    api/state/reset/route.ts  # POST -> Bearer + {"confirm":"RESET"}, restaura la semilla V13
+    api/state/route.ts        # GET  -> Bearer; estado actual + updatedBy (se auto-inicializa si está vacío)
+                              # PUT  -> Bearer + If-Match, valida (zod), persiste y audita
+    api/state/reset/route.ts  # POST -> Bearer + {"confirm":"RESET"}, restaura la semilla V13 y audita
+    api/state/history/route.ts # GET -> Bearer; últimos 50 cambios con usuario, acción y resumen
   components/auth/
     AuthGate.tsx         # gate cliente: verifica el JWT, carga /api/state y monta FeriaApp
   components/feria/
@@ -111,13 +130,15 @@ src/
       seed.ts            # catálogo y dataset semilla V13
       defaults.ts        # decreto por defecto + createInitialState()
     auth/
-      credentials.ts     # cuenta ADMIN por defecto, overrides por entorno, comparación timing-safe
-      jwt.ts             # firma/verificación HS256 (node:crypto), claims y expiración (8 h)
+      password.ts        # hash/verificación scrypt con sal aleatoria (node:crypto)
+      credentials.ts     # cuenta semilla ADMIN (db:seed) y verificación contra la tabla User
+      jwt.ts             # firma/verificación HS256 (node:crypto), claims (uid) y expiración (8 h)
       http.ts            # requireAuth(request) -> 401 { error: "No autorizado" }
       session.ts         # lectura/escritura/limpieza del JWT en sessionStorage
     state/
       validation.ts      # esquemas zod del estado (ids únicos, parentId, estados válidos)
-      repository.ts      # getState / saveState / resetState sobre Prisma
+      changes.ts         # summarizeStateChange: resumen del diff entre estados
+      repository.ts      # getState / saveState / resetState / listStateChanges (transacción + StateChange)
 ```
 
 ### Flujo de datos
@@ -126,8 +147,9 @@ src/
    JWT de `sessionStorage`, lo valida contra `GET /api/auth/me` y recién entonces carga
    `GET /api/state` con `Authorization: Bearer <JWT>` y monta `FeriaApp`. Sin token
    válido redirige a `/login`.
-2. `POST /api/auth/login` valida la cuenta ADMIN (comparación timing-safe) y devuelve un
-   JWT HS256 de 8 horas que la página de login guarda en `sessionStorage`.
+2. `POST /api/auth/login` busca el usuario en la tabla `User`, verifica la contraseña
+   contra su hash scrypt y devuelve un JWT HS256 de 8 horas (con `uid` del usuario) que
+   la página de login guarda en `sessionStorage`.
 3. Cada interacción del usuario actualiza el estado en memoria del cliente; un efecto
    con debounce de 400 ms envía `PUT /api/state` con `{ catalog, masters, decreto }`,
    `Authorization: Bearer <JWT>` e `If-Match: <updatedAt>` (revisión devuelta por el
@@ -137,11 +159,14 @@ src/
    permitido, ids de catálogo y maestros únicos, `parentId` de hijos coherente). La
    escritura es compare-and-swap sobre `updatedAt`: si otro cliente guardó antes,
    responde `409` sin sobrescribir; los errores reales de base responden `500`. Un
-   payload inválido devuelve `400` con `{ error, issues }` y no toca la base.
+   payload inválido devuelve `400` con `{ error, issues }` y no toca la base. En la
+   misma transacción se inserta el `StateChange` con el usuario del JWT y el resumen
+   del diff.
 5. Los respaldos JSON exportados desde la UI se re-importan por el mismo `PUT`, y
    "Restaurar V13" actualiza el estado local (que se persiste igual que cualquier
-   cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor y
-   exige JWT + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación).
+   cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor,
+   exige JWT + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación) y queda
+   auditada; `GET /api/state/history` muestra el historial de cambios.
 6. En la UI, la cabecera agrupa exportar/importar/restaurar en el menú «Datos»; las
    tarjetas KPI muestran el contexto activo (pestaña y filtros), las vistas sin datos
    tienen estado vacío explícito, el gate inicial muestra un skeleton y las animaciones

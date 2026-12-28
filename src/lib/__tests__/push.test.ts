@@ -39,6 +39,7 @@ describe("prisma/push.ts", () => {
       const tables = res.rows.map((row) => String(row.name));
       expect(tables).toContain("FeriaState");
       expect(tables).toContain("User");
+      expect(tables).toContain("StateChange");
     });
   });
 

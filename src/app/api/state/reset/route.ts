@@ -15,6 +15,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const state = await resetState(prisma);
+  const state = await resetState(prisma, {
+    username: auth.payload.username,
+    userId: auth.payload.uid,
+  });
   return NextResponse.json(state);
 }
