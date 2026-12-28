@@ -100,7 +100,7 @@ test("cerrar durante el guardado propio descarta solo ediciones posteriores al s
 
 test("si falla el guardado propio tras cerrar, vuelve al snapshot y limpia el error", () => {
   const initial = payload("A");
-  const submitted = payload("B");
+  const submitted = { ...initial, masters: payload("B").masters };
   const ctx = setup(initial);
   ctx.flow.openDrawer();
   ctx.flow.syncLocal(submitted);
@@ -119,11 +119,43 @@ test("si falla el guardado propio tras cerrar, vuelve al snapshot y limpia el er
     message: "No se pudo guardar en el servidor.",
   });
 
-  expect(ctx.lastApplied()).toBe(initial);
+  const restored = ctx.lastApplied();
+  expect(restored.catalog).toBe(initial.catalog);
+  expect(restored.masters).toBe(initial.masters);
+  expect(restored.decreto).toBe(initial.decreto);
   expect(ctx.lastView()).toEqual({ status: "idle", isDirty: false });
   expect(ctx.toasts).toEqual([
     { message: "No se pudo guardar en el servidor.", type: "error" },
   ]);
+});
+
+test("si falla el guardado del drawer tras cerrar, revierte el drawer y conserva ediciones ajenas", () => {
+  const initial = payload("A");
+  const submitted = { ...initial, masters: payload("B").masters };
+  const ctx = setup(initial);
+  ctx.flow.openDrawer();
+  ctx.flow.syncLocal(submitted);
+  ctx.flow.prepareSave();
+  ctx.flow.handleEvent({
+    type: "saving",
+    context: "drawer",
+    payload: submitted,
+  });
+  ctx.flow.closeDrawer();
+  const editedDecreto = payload("D").decreto;
+  ctx.flow.syncLocal({ ...submitted, decreto: editedDecreto });
+
+  ctx.flow.handleEvent({
+    type: "error",
+    context: "drawer",
+    message: "No se pudo guardar en el servidor.",
+  });
+
+  const restored = ctx.lastApplied();
+  expect(restored.catalog).toBe(initial.catalog);
+  expect(restored.masters).toBe(initial.masters);
+  expect(restored.decreto).toBe(editedDecreto);
+  expect(ctx.lastView()).toEqual({ status: "idle", isDirty: true });
 });
 
 test("un guardado iniciado antes de abrir el drawer no pisa su snapshot", () => {

@@ -182,19 +182,19 @@ export class SaveFlow {
       return;
     }
     if (event.type === "error") {
-      const submitted = this.inFlight;
       this.inFlight = null;
       this.host.showToast(event.message, "error");
-      if (
-        event.context === "drawer" &&
-        this.closedDuringDrawerSave !== null &&
-        submitted !== null &&
-        sameSavePayload(this.payload, submitted.payload)
-      ) {
+      if (event.context === "drawer" && this.closedDuringDrawerSave !== null) {
         const fallback = this.closedDuringDrawerSave;
         this.closedDuringDrawerSave = null;
         this.status = "idle";
-        this.restore(fallback);
+        // The drawer only edits catalog and masters: revert its discarded
+        // draft while preserving unrelated edits made while waiting.
+        this.restore({
+          ...this.payload,
+          catalog: fallback.catalog,
+          masters: fallback.masters,
+        });
         return;
       }
       if (
