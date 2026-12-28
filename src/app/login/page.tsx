@@ -103,11 +103,14 @@ export default function LoginPage() {
               <div className="relative mt-1.5">
                 <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  id="username"
                   name="username"
                   type="text"
                   autoComplete="username"
                   autoFocus
                   required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "login-error" : undefined}
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
@@ -123,10 +126,13 @@ export default function LoginPage() {
               <div className="relative mt-1.5">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  id="password"
                   name="password"
                   type="password"
                   autoComplete="current-password"
                   required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "login-error" : undefined}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
@@ -137,6 +143,7 @@ export default function LoginPage() {
 
             {error ? (
               <p
+                id="login-error"
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
               >

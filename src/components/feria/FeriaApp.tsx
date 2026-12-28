@@ -38,6 +38,7 @@ import {
   X,
 } from "lucide-react";
 import { clearStoredToken, getStoredToken } from "@/lib/auth/session";
+import { useDialogA11y } from "@/components/ui/useDialogA11y";
 import {
   DECRETO_ESTADOS,
   ESTADOS,
@@ -846,6 +847,21 @@ Alcald\xEDa de Manizales`;
     (matrixPage - 1) * MATRIX_PAGE_SIZE,
     matrixPage * MATRIX_PAGE_SIZE,
   );
+  const drawerDialogRef = useDialogA11y(Boolean(activeDrawerMaster), () =>
+    setDrawerTarget(null),
+  );
+  const decretoDialogRef = useDialogA11y(decretoModalOpen, () =>
+    setDecretoModalOpen(false),
+  );
+  const crudDialogRef = useDialogA11y(Boolean(crudModal), () =>
+    setCrudModal(null),
+  );
+  const deleteDialogRef = useDialogA11y(Boolean(deleteConfirm), () =>
+    setDeleteConfirm(null),
+  );
+  const resetDialogRef = useDialogA11y(confirmResetOpen, () =>
+    setConfirmResetOpen(false),
+  );
   return React.createElement(
     "div",
     {
@@ -856,6 +872,9 @@ Alcald\xEDa de Manizales`;
       React.createElement(
         "div",
         {
+          role: "status",
+          "aria-live": "polite",
+          "aria-atomic": "true",
           className: `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-xl border flex items-center gap-2 text-xs font-semibold ${toast.type === "error" ? "bg-rose-700 text-white border-rose-800" : "bg-[#0f172a] text-white border-slate-700"}`,
         },
         toast.type === "error"
@@ -972,6 +991,7 @@ Alcald\xEDa de Manizales`;
           React.createElement("input", {
             ref: fileInputRef,
             type: "file",
+            "aria-label": "Importar respaldo JSON",
             accept: ".json",
             onChange: handleImportJSON,
             className: "hidden",
@@ -1009,6 +1029,9 @@ Alcald\xEDa de Manizales`;
         React.createElement(
           "div",
           {
+            role: "tablist",
+            "aria-label": "Secciones principales",
+            tabIndex: 0,
             className:
               "max-w-[1660px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto",
           },
@@ -1029,6 +1052,10 @@ Alcald\xEDa de Manizales`;
               "button",
               {
                 key: t.id,
+                role: "tab",
+                id: `tab-${t.id}`,
+                "aria-selected": active,
+                "aria-controls": `panel-${t.id}`,
                 onClick: () => setActiveTab(t.id),
                 className: `px-3.5 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 border-b-2 transition whitespace-nowrap ${active ? "border-emerald-400 text-white bg-white/5" : "border-transparent text-slate-400 hover:text-white"}`,
               },
@@ -1184,7 +1211,12 @@ Alcald\xEDa de Manizales`;
       activeTab === "agenda" &&
         React.createElement(
           "section",
-          { className: "space-y-4" },
+          {
+            id: "panel-agenda",
+            role: "tabpanel",
+            "aria-labelledby": "tab-agenda",
+            className: "space-y-4",
+          },
           React.createElement(
             "div",
             {
@@ -1193,7 +1225,11 @@ Alcald\xEDa de Manizales`;
             },
             React.createElement(
               "div",
-              { className: "flex items-center gap-1.5 overflow-x-auto pb-1" },
+              {
+                tabIndex: 0,
+                "aria-label": "Fechas de la feria",
+                className: "flex items-center gap-1.5 overflow-x-auto pb-1",
+              },
               FERIA_DATES.map((d) => {
                 const info = dateSummaries[d.date] || { count: 0, blocked: 0 };
                 const active = selectedDate === d.date;
@@ -1215,6 +1251,8 @@ Alcald\xEDa de Manizales`;
                   info.blocked > 0 &&
                     React.createElement("span", {
                       className: "w-2 h-2 rounded-full bg-rose-500",
+                      role: "img",
+                      "aria-label": `${info.blocked} con bloqueantes`,
                       title: `${info.blocked} con bloqueantes`,
                     }),
                 );
@@ -1235,6 +1273,7 @@ Alcald\xEDa de Manizales`;
                 }),
                 React.createElement("input", {
                   type: "text",
+                  "aria-label": "Buscar evento, artista o radicado GED",
                   value: searchQuery,
                   onChange: (e) =>
                     setSearchQuery((e.target as HTMLInputElement).value),
@@ -1246,6 +1285,7 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "select",
                 {
+                  "aria-label": "Filtrar por tipo de expediente",
                   value: filterTipo,
                   onChange: (e) =>
                     setFilterTipo((e.target as HTMLInputElement).value),
@@ -1264,6 +1304,7 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "select",
                 {
+                  "aria-label": "Filtrar por perfil",
                   value: filterPerfil,
                   onChange: (e) =>
                     setFilterPerfil((e.target as HTMLInputElement).value),
@@ -1286,6 +1327,7 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "select",
                 {
+                  "aria-label": "Filtrar por semáforo",
                   value: filterSemaforo,
                   onChange: (e) =>
                     setFilterSemaforo((e.target as HTMLInputElement).value),
@@ -1339,9 +1381,10 @@ Alcald\xEDa de Manizales`;
               const typeInfo = EXPEDIENTE_TYPES[item.tipo];
               const m = item.metrics;
               return React.createElement(
-                "div",
+                "button",
                 {
                   key: item.key,
+                  type: "button",
                   onClick: () => {
                     setDrawerTarget({
                       masterId: item.masterId,
@@ -1350,7 +1393,7 @@ Alcald\xEDa de Manizales`;
                     setExpandedReqId(null);
                   },
                   className:
-                    "bg-white rounded-xl border border-slate-200 hover:border-[#1e3a8a] shadow-sm hover:shadow-md transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
+                    "w-full text-left bg-white rounded-xl border border-slate-200 hover:border-[#1e3a8a] shadow-sm hover:shadow-md transition cursor-pointer p-4 flex flex-col justify-between gap-3 group",
                 },
                 React.createElement(
                   "div",
@@ -1516,7 +1559,12 @@ Alcald\xEDa de Manizales`;
       activeTab === "maestros" &&
         React.createElement(
           "section",
-          { className: "space-y-4" },
+          {
+            id: "panel-maestros",
+            role: "tabpanel",
+            "aria-labelledby": "tab-maestros",
+            className: "space-y-4",
+          },
           React.createElement(
             "div",
             {
@@ -1532,6 +1580,7 @@ Alcald\xEDa de Manizales`;
               }),
               React.createElement("input", {
                 type: "text",
+                "aria-label": "Buscar expediente maestro o función hija",
                 value: searchQuery,
                 onChange: (e) =>
                   setSearchQuery((e.target as HTMLInputElement).value),
@@ -1544,6 +1593,7 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "select",
               {
+                "aria-label": "Filtrar por tipo de expediente",
                 value: filterTipo,
                 onChange: (e) =>
                   setFilterTipo((e.target as HTMLInputElement).value),
@@ -1641,6 +1691,11 @@ Alcald\xEDa de Manizales`;
                             ? React.createElement(
                                 "button",
                                 {
+                                  type: "button",
+                                  "aria-label": expanded
+                                    ? `Colapsar funciones hijas de ${m.nombre}`
+                                    : `Expandir funciones hijas de ${m.nombre}`,
+                                  "aria-expanded": expanded,
                                   onClick: () =>
                                     setExpandedParents((p) => ({
                                       ...{ ...{}, ...p },
@@ -1889,6 +1944,9 @@ Alcald\xEDa de Manizales`;
         React.createElement(
           "section",
           {
+            id: "panel-matriz",
+            role: "tabpanel",
+            "aria-labelledby": "tab-matriz",
             className:
               "bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden",
           },
@@ -1946,6 +2004,8 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "button",
                 {
+                  type: "button",
+                  "aria-label": "Página anterior",
                   disabled: matrixPage <= 1,
                   onClick: () => setMatrixPage((p) => p - 1),
                   className: "p-1 border rounded bg-white disabled:opacity-40",
@@ -1955,6 +2015,8 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "button",
                 {
+                  type: "button",
+                  "aria-label": "Página siguiente",
                   disabled: matrixPage >= matrixTotalPages,
                   onClick: () => setMatrixPage((p) => p + 1),
                   className: "p-1 border rounded bg-white disabled:opacity-40",
@@ -1965,7 +2027,11 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "overflow-x-auto max-h-[65vh]" },
+            {
+              tabIndex: 0,
+              "aria-label": "Tabla matriz de requisitos",
+              className: "overflow-x-auto max-h-[65vh]",
+            },
             React.createElement(
               "table",
               { className: "w-full border-collapse text-xs" },
@@ -2111,6 +2177,7 @@ Alcald\xEDa de Manizales`;
                               }
                             },
                             title: `${r.id}: ${st.label}${res.inherited ? " (Heredado del Padre - clic para abrir)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
+                            "aria-label": `${r.id} ${r.name}: ${st.label}${res.inherited ? " (Heredado del Padre)" : ""}${res.coverageAlert ? " [SIN COBERTURA]" : ""}`,
                             className: `w-7 h-7 rounded font-bold border transition ${res.coverageAlert ? "bg-amber-200 text-amber-950 border-amber-500" : st.cellClass} ${res.inherited ? "border-dashed opacity-85" : ""}`,
                           },
                           res.coverageAlert ? "\u26A0" : st.symbol,
@@ -2131,7 +2198,12 @@ Alcald\xEDa de Manizales`;
           const text = buildOficioText(targetMaster);
           return React.createElement(
             "section",
-            { className: "grid grid-cols-1 lg:grid-cols-3 gap-5" },
+            {
+              id: "panel-oficios",
+              role: "tabpanel",
+              "aria-labelledby": "tab-oficios",
+              className: "grid grid-cols-1 lg:grid-cols-3 gap-5",
+            },
             React.createElement(
               "div",
               {
@@ -2153,6 +2225,7 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "select",
                 {
+                  "aria-label": "Expediente maestro para el oficio",
                   value:
                     (targetMaster == null ? void 0 : targetMaster.id) || "",
                   onChange: (e) =>
@@ -2252,16 +2325,28 @@ Alcald\xEDa de Manizales`;
       activeTab === "admin" &&
         React.createElement(
           "section",
-          { className: "space-y-4" },
+          {
+            id: "panel-admin",
+            role: "tabpanel",
+            "aria-labelledby": "tab-admin",
+            className: "space-y-4",
+          },
           React.createElement(
             "div",
             {
+              role: "tablist",
+              "aria-label": "Secciones de administración",
               className:
                 "flex items-center gap-2 border-b border-slate-200 pb-3",
             },
             React.createElement(
               "button",
               {
+                type: "button",
+                role: "tab",
+                id: "admin-tab-eventos",
+                "aria-selected": adminSubTab === "eventos",
+                "aria-controls": "admin-panel-eventos",
                 onClick: () => setAdminSubTab("eventos"),
                 className: `px-4 py-2 rounded-lg text-xs font-bold ${adminSubTab === "eventos" ? "bg-[#0f172a] text-white" : "bg-white border border-slate-200"}`,
               },
@@ -2272,6 +2357,11 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "button",
               {
+                type: "button",
+                role: "tab",
+                id: "admin-tab-catalogo",
+                "aria-selected": adminSubTab === "catalogo",
+                "aria-controls": "admin-panel-catalogo",
                 onClick: () => setAdminSubTab("catalogo"),
                 className: `px-4 py-2 rounded-lg text-xs font-bold ${adminSubTab === "catalogo" ? "bg-[#0f172a] text-white" : "bg-white border border-slate-200"}`,
               },
@@ -2284,6 +2374,9 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "div",
               {
+                role: "tabpanel",
+                id: "admin-panel-eventos",
+                "aria-labelledby": "admin-tab-eventos",
                 className:
                   "bg-white rounded-xl border border-slate-200 p-4 space-y-3",
               },
@@ -2295,6 +2388,7 @@ Alcald\xEDa de Manizales`;
                 },
                 React.createElement("input", {
                   type: "text",
+                  "aria-label": "Buscar expediente maestro",
                   value: adminSearch,
                   onChange: (e) =>
                     setAdminSearch((e.target as HTMLInputElement).value),
@@ -2327,7 +2421,11 @@ Alcald\xEDa de Manizales`;
               ),
               React.createElement(
                 "div",
-                { className: "overflow-x-auto max-h-[55vh]" },
+                {
+                  tabIndex: 0,
+                  "aria-label": "Listado de expedientes maestros",
+                  className: "overflow-x-auto max-h-[55vh]",
+                },
                 React.createElement(
                   "table",
                   { className: "w-full text-left text-xs" },
@@ -2417,6 +2515,8 @@ Alcald\xEDa de Manizales`;
                             React.createElement(
                               "button",
                               {
+                                type: "button",
+                                "aria-label": `Eliminar expediente ${m.nombre}`,
                                 onClick: () => setDeleteConfirm(m.id),
                                 className:
                                   "p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700",
@@ -2436,6 +2536,9 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "div",
               {
+                role: "tabpanel",
+                id: "admin-panel-catalogo",
+                "aria-labelledby": "admin-tab-catalogo",
                 className:
                   "bg-white rounded-xl border border-slate-200 p-4 space-y-4",
               },
@@ -2447,6 +2550,7 @@ Alcald\xEDa de Manizales`;
                 },
                 React.createElement("input", {
                   type: "text",
+                  "aria-label": "Nombre del nuevo requisito",
                   value: newReqForm.name,
                   onChange: (e) =>
                     setNewReqForm({
@@ -2459,6 +2563,7 @@ Alcald\xEDa de Manizales`;
                 }),
                 React.createElement("input", {
                   type: "text",
+                  "aria-label": "Entidad emisora del requisito",
                   value: newReqForm.entity,
                   onChange: (e) =>
                     setNewReqForm({
@@ -2471,6 +2576,7 @@ Alcald\xEDa de Manizales`;
                 React.createElement(
                   "select",
                   {
+                    "aria-label": "Alcance del nuevo requisito",
                     value: newReqForm.scope,
                     onChange: (e) =>
                       setNewReqForm({
@@ -2536,7 +2642,11 @@ Alcald\xEDa de Manizales`;
               ),
               React.createElement(
                 "div",
-                { className: "space-y-2" },
+                {
+                  role: "region",
+                  "aria-label": "Catálogo global de requisitos",
+                  className: "space-y-2",
+                },
                 catalog.map((r) =>
                   React.createElement(
                     "div",
@@ -2622,12 +2732,20 @@ Alcald\xEDa de Manizales`;
         return React.createElement(
           "div",
           {
+            onClick: (e) => {
+              if (e.target === e.currentTarget) setDrawerTarget(null);
+            },
             className:
               "fixed inset-0 z-40 flex justify-end bg-slate-900/55 backdrop-blur-[1px]",
           },
           React.createElement(
             "div",
             {
+              ref: drawerDialogRef,
+              role: "dialog",
+              "aria-modal": "true",
+              "aria-labelledby": "drawer-title",
+              tabIndex: -1,
               className:
                 "w-full max-w-3xl bg-white h-full shadow-2xl flex flex-col overflow-hidden",
             },
@@ -2662,7 +2780,10 @@ Alcald\xEDa de Manizales`;
                 ),
                 React.createElement(
                   "h2",
-                  { className: "text-base font-bold leading-snug mt-0.5" },
+                  {
+                    id: "drawer-title",
+                    className: "text-base font-bold leading-snug mt-0.5",
+                  },
                   target.nombre,
                 ),
                 React.createElement(
@@ -2676,6 +2797,8 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "button",
                 {
+                  type: "button",
+                  "aria-label": "Cerrar detalle del expediente",
                   onClick: () => setDrawerTarget(null),
                   className: "p-1.5 rounded-lg hover:bg-white/10",
                 },
@@ -2722,6 +2845,7 @@ Alcald\xEDa de Manizales`;
                   React.createElement(
                     "select",
                     {
+                      "aria-label": "Ir a una función hija",
                       value: "",
                       onChange: (e) => {
                         if ((e.target as HTMLInputElement).value)
@@ -2754,6 +2878,8 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "div",
               {
+                tabIndex: 0,
+                "aria-label": "Detalle del expediente",
                 className: "flex-1 overflow-y-auto p-5 space-y-5 bg-[#f8fafc]",
               },
               React.createElement(
@@ -2791,6 +2917,7 @@ Alcald\xEDa de Manizales`;
                     ),
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Radicado GED",
                       value: target.metadatos.radicadoGed,
                       onChange: (e) =>
                         handleMetaChange(
@@ -2817,6 +2944,7 @@ Alcald\xEDa de Manizales`;
                     ),
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Oficio de respuesta",
                       value: target.metadatos.oficioRespuesta,
                       onChange: (e) =>
                         handleMetaChange(
@@ -2843,6 +2971,7 @@ Alcald\xEDa de Manizales`;
                     ),
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Productor u organizador",
                       value: target.metadatos.productor,
                       onChange: (e) =>
                         handleMetaChange(
@@ -2869,6 +2998,7 @@ Alcald\xEDa de Manizales`;
                     ),
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Representante legal",
                       value: target.metadatos.repLegal,
                       onChange: (e) =>
                         handleMetaChange(
@@ -2895,6 +3025,7 @@ Alcald\xEDa de Manizales`;
                     ),
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Póliza RCE (SMMLV)",
                       value: target.metadatos.polizaSmmlv,
                       onChange: (e) =>
                         handleMetaChange(
@@ -2923,6 +3054,7 @@ Alcald\xEDa de Manizales`;
                     React.createElement(
                       "select",
                       {
+                        "aria-label": "Tipo de acceso",
                         value: target.metadatos.acceso,
                         onChange: (e) =>
                           handleMetaChange(
@@ -3187,6 +3319,7 @@ Alcald\xEDa de Manizales`;
                                   ),
                                   React.createElement("input", {
                                     type: "date",
+                                    "aria-label": `${r.id}: vigencia desde`,
                                     value: res.validFrom || "",
                                     onChange: (e) =>
                                       handleReqChange(
@@ -3216,6 +3349,7 @@ Alcald\xEDa de Manizales`;
                                   ),
                                   React.createElement("input", {
                                     type: "date",
+                                    "aria-label": `${r.id}: vigencia hasta`,
                                     value: res.validTo || "",
                                     onChange: (e) =>
                                       handleReqChange(
@@ -3246,6 +3380,7 @@ Alcald\xEDa de Manizales`;
                               ),
                               React.createElement("input", {
                                 type: "text",
+                                "aria-label": `${r.id}: nota o certificado`,
                                 value: res.nota || "",
                                 onChange: (e) =>
                                   handleReqChange(
@@ -3280,6 +3415,7 @@ Alcald\xEDa de Manizales`;
                     { className: "flex gap-2" },
                     React.createElement("input", {
                       type: "text",
+                      "aria-label": "Nuevo requisito ad-hoc",
                       value: newAdhocText,
                       onChange: (e) =>
                         setNewAdhocText((e.target as HTMLInputElement).value),
@@ -3329,12 +3465,20 @@ Alcald\xEDa de Manizales`;
       React.createElement(
         "div",
         {
+          onClick: (e) => {
+            if (e.target === e.currentTarget) setDecretoModalOpen(false);
+          },
           className:
             "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4",
         },
         React.createElement(
           "div",
           {
+            ref: decretoDialogRef,
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": "decreto-modal-title",
+            tabIndex: -1,
             className:
               "bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4",
           },
@@ -3344,6 +3488,7 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "h3",
               {
+                id: "decreto-modal-title",
                 className:
                   "text-sm font-bold text-[#0f172a] flex items-center gap-2",
               },
@@ -3354,7 +3499,11 @@ Alcald\xEDa de Manizales`;
             ),
             React.createElement(
               "button",
-              { onClick: () => setDecretoModalOpen(false) },
+              {
+                type: "button",
+                "aria-label": "Cerrar modal del decreto",
+                onClick: () => setDecretoModalOpen(false),
+              },
               React.createElement(X, { className: "w-4 h-4" }),
             ),
           ),
@@ -3372,6 +3521,7 @@ Alcald\xEDa de Manizales`;
               React.createElement(
                 "select",
                 {
+                  "aria-label": "Estado del decreto",
                   value: decreto.estado,
                   onChange: (e) =>
                     setDecreto({
@@ -3402,6 +3552,7 @@ Alcald\xEDa de Manizales`;
                 ),
                 React.createElement("input", {
                   type: "text",
+                  "aria-label": "Número de decreto",
                   value: decreto.numero,
                   onChange: (e) =>
                     setDecreto({
@@ -3421,6 +3572,7 @@ Alcald\xEDa de Manizales`;
                 ),
                 React.createElement("input", {
                   type: "date",
+                  "aria-label": "Fecha de publicación",
                   value: decreto.fecha,
                   onChange: (e) =>
                     setDecreto({
@@ -3459,22 +3611,31 @@ Alcald\xEDa de Manizales`;
       React.createElement(
         "div",
         {
+          onClick: (e) => {
+            if (e.target === e.currentTarget) setCrudModal(null);
+          },
           className:
             "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4",
         },
         React.createElement(
           "div",
           {
+            ref: crudDialogRef,
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": "crud-modal-title",
+            tabIndex: -1,
             className:
               "bg-white rounded-xl shadow-2xl max-w-lg w-full p-5 space-y-3 text-xs",
           },
           React.createElement(
             "h3",
-            { className: "text-sm font-bold text-[#0f172a]" },
+            { id: "crud-modal-title", className: "text-sm font-bold text-[#0f172a]" },
             "Nuevo Expediente Maestro",
           ),
           React.createElement("input", {
             type: "text",
+            "aria-label": "Nombre del evento",
             value: crudModal.data.nombre,
             onChange: (e) =>
               setCrudModal({
@@ -3491,6 +3652,7 @@ Alcald\xEDa de Manizales`;
           }),
           React.createElement("input", {
             type: "text",
+            "aria-label": "Escenario",
             value: crudModal.data.escenario,
             onChange: (e) =>
               setCrudModal({
@@ -3511,6 +3673,7 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "select",
               {
+                "aria-label": "Tipo de expediente",
                 value: crudModal.data.tipo,
                 onChange: (e) =>
                   setCrudModal({
@@ -3538,6 +3701,7 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "select",
               {
+                "aria-label": "Perfil del expediente",
                 value: crudModal.data.perfil,
                 onChange: (e) =>
                   setCrudModal({
@@ -3565,6 +3729,7 @@ Alcald\xEDa de Manizales`;
             { className: "grid grid-cols-2 gap-2" },
             React.createElement("input", {
               type: "date",
+              "aria-label": "Fecha de inicio",
               value: crudModal.data.startDate,
               onChange: (e) =>
                 setCrudModal({
@@ -3580,6 +3745,7 @@ Alcald\xEDa de Manizales`;
             }),
             React.createElement("input", {
               type: "date",
+              "aria-label": "Fecha de fin",
               value: crudModal.data.endDate,
               onChange: (e) =>
                 setCrudModal({
@@ -3642,18 +3808,26 @@ Alcald\xEDa de Manizales`;
       React.createElement(
         "div",
         {
+          onClick: (e) => {
+            if (e.target === e.currentTarget) setDeleteConfirm(null);
+          },
           className:
             "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4",
         },
         React.createElement(
           "div",
           {
+            ref: deleteDialogRef,
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": "delete-modal-title",
+            tabIndex: -1,
             className:
               "bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-4",
           },
           React.createElement(
             "h3",
-            { className: "text-sm font-bold text-rose-700" },
+            { id: "delete-modal-title", className: "text-sm font-bold text-rose-700" },
             "Eliminar Expediente Maestro",
           ),
           React.createElement(
@@ -3695,18 +3869,26 @@ Alcald\xEDa de Manizales`;
       React.createElement(
         "div",
         {
+          onClick: (e) => {
+            if (e.target === e.currentTarget) setConfirmResetOpen(false);
+          },
           className:
             "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4",
         },
         React.createElement(
           "div",
           {
+            ref: resetDialogRef,
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": "reset-modal-title",
+            tabIndex: -1,
             className:
               "bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4",
           },
           React.createElement(
             "h3",
-            { className: "text-sm font-bold text-[#0f172a]" },
+            { id: "reset-modal-title", className: "text-sm font-bold text-[#0f172a]" },
             "Restaurar Base V13 (Jer\xE1rquico)",
           ),
           React.createElement(
