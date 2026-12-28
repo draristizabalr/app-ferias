@@ -38,6 +38,7 @@ import {
   X,
 } from "lucide-react";
 import { clearStoredToken, getStoredToken } from "@/lib/auth/session";
+import { StateSaver } from "@/lib/state/state-saver";
 import { useDialogA11y } from "@/components/ui/useDialogA11y";
 import {
   DECRETO_ESTADOS,
@@ -236,7 +237,6 @@ export default function FeriaApp({
     () => initialState.decreto,
   );
   const router = useRouter();
-  const revisionRef = React.useRef(initialRevision);
 
   const [activeTab, setActiveTab] = React.useState("agenda");
   const [saveStatus, setSaveStatus] = React.useState<
@@ -295,66 +295,63 @@ export default function FeriaApp({
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3200);
   };
+  const payloadRef = React.useRef({ catalog, masters, decreto });
+  const suppressSaveRef = React.useRef(false);
+  const saverRef = React.useRef<StateSaver | null>(null);
+  if (saverRef.current === null) {
+    saverRef.current = new StateSaver({
+      initialRevision,
+      getToken: () => getStoredToken(),
+      getPayload: () => payloadRef.current,
+      onEvent: (event) => {
+        if (event.type === "saving") {
+          setSaveStatus("saving");
+          return;
+        }
+        if (event.type === "saved") {
+          setSaveStatus("saved");
+          return;
+        }
+        if (event.type === "unauthorized") {
+          clearStoredToken();
+          router.replace("/login");
+          setSaveStatus("idle");
+          return;
+        }
+        if (event.type === "error") {
+          setSaveStatus("error");
+          showToast(event.message, "error");
+          return;
+        }
+        suppressSaveRef.current = true;
+        payloadRef.current = event.state;
+        setCatalog(event.state.catalog);
+        setMasters(event.state.masters);
+        setDecreto(event.state.decreto);
+        setSaveStatus("saved");
+        showToast(
+          "Otro cliente guardó cambios. Se recargó el estado.",
+          "error",
+        );
+      },
+    });
+  }
   const isFirstRender = React.useRef(true);
   React.useEffect(() => {
+    payloadRef.current = { catalog, masters, decreto };
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    const controller = new AbortController();
+    if (suppressSaveRef.current) {
+      suppressSaveRef.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
-      const token = getStoredToken();
-      if (!token) {
-        clearStoredToken();
-        router.replace("/login");
-        return;
-      }
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "If-Match": revisionRef.current,
-        Authorization: `Bearer ${token}`,
-      };
-      setSaveStatus("saving");
-      fetch("/api/state", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ catalog, masters, decreto }),
-        signal: controller.signal,
-      })
-        .then(async (res) => {
-          if (res.status === 401) {
-            clearStoredToken();
-            router.replace("/login");
-            setSaveStatus("idle");
-            throw new Error("401");
-          }
-          if (res.status === 409) throw new Error("409");
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const saved = (await res.json()) as { updatedAt: string };
-          revisionRef.current = saved.updatedAt;
-          setSaveStatus("saved");
-        })
-        .catch((err) => {
-          if (
-            err instanceof Error &&
-            (err.name === "AbortError" || err.message === "401")
-          )
-            return;
-          setSaveStatus("error");
-          const conflict = err instanceof Error && err.message === "409";
-          showToast(
-            conflict
-              ? "Otro cliente guardó cambios. Recargá la página."
-              : "No se pudo guardar en el servidor.",
-            "error",
-          );
-        });
+      saverRef.current?.requestSave();
     }, 400);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [catalog, masters, decreto, router]);
+    return () => clearTimeout(timer);
+  }, [catalog, masters, decreto]);
   const activeCatalog = React.useMemo(
     () => catalog.filter((c) => c.activo),
     [catalog],
