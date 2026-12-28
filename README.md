@@ -119,6 +119,7 @@ src/
     AuthGate.tsx         # gate cliente: verifica el JWT, carga /api/state y monta FeriaApp
   components/feria/
     FeriaApp.tsx         # componente cliente con toda la UI y la lógica de interacción
+    SaveControls.tsx     # badge de estado y botón «Guardar cambios» reutilizables
   lib/
     datasource.ts        # resolve url + authToken (DATABASE_URL/TURSO_*, fallback prisma/dev.db,
                          # file: relativas resueltas al directorio del schema)
@@ -139,6 +140,8 @@ src/
       validation.ts      # esquemas zod del estado (ids únicos, parentId, estados válidos)
       changes.ts         # summarizeStateChange: resumen del diff entre estados
       repository.ts      # getState / saveState / resetState / listStateChanges (transacción + StateChange)
+      state-saver.ts     # PUT serializado con revisión If-Match, timeout y recuperación de 409
+      save-flow.ts       # borrador vs. guardado, snapshots de descarte y contexto de cada guardado
 ```
 
 ### Flujo de datos
@@ -157,8 +160,11 @@ src/
    de catálogo de Admin) envían `PUT /api/state` con `{ catalog, masters, decreto }`,
    `Authorization: Bearer <JWT>` e `If-Match: <updatedAt>` (revisión devuelta por el
    último `GET` o `PUT`). El badge del header muestra «Sin cambios», «Cambios sin
-   guardar», «Guardando…», «Guardado» o «Error al guardar». Cerrar el drawer o el modal
-   del decreto sin guardar descarta los cambios de ese formulario. Un `401` limpia la
+   guardar», «Guardando…», «Guardado» o «Error al guardar». Cerrar el drawer o el
+   modal del decreto sin guardar descarta los cambios de ese formulario, incluso si
+   hay un guardado en vuelo (en ese caso solo descarta las ediciones posteriores al
+   envío y, si el `PUT` falla, vuelve al snapshot de apertura). Un guardado iniciado
+   antes de abrir el formulario no pisa su snapshot de descarte. Un `401` limpia la
    sesión y redirige a `/login`.
 4. `PUT /api/state` exige JWT (401 si falta, está vencido o no coincide), exige
    `If-Match` (428) y valida el payload completo con zod (estados dentro del ciclo
@@ -169,10 +175,10 @@ src/
    misma transacción se inserta el `StateChange` con el usuario del JWT y el resumen
    del diff.
 5. Los respaldos JSON exportados desde la UI se re-importan y persisten con el mismo
-   `PUT`, y "Restaurar V13" guarda el estado restaurado con `PUT`. `POST /api/state/reset`
-   hace la restauración autoritativa en servidor,
-   exige JWT + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación) y queda
-   auditada; `GET /api/state/history` muestra el historial de cambios.
+   `PUT`, y "Restaurar V13" guarda el estado restaurado con `PUT`.
+   `POST /api/state/reset` hace la restauración autoritativa en servidor, exige JWT +
+   cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación) y queda auditada;
+   `GET /api/state/history` muestra el historial de cambios.
 6. En la UI, la cabecera agrupa exportar/importar/restaurar en el menú «Datos»; las
    tarjetas KPI muestran el contexto activo (pestaña y filtros), las vistas sin datos
    tienen estado vacío explícito, el gate inicial muestra un skeleton y las animaciones
