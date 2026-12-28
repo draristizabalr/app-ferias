@@ -40,7 +40,8 @@ function renderSchemaSql(): string {
 const norm = (sql: string) => sql.replace(/\s+/g, " ").trim().toLowerCase();
 
 // Every object the datamodel generates, so the verification covers the whole
-// schema instead of a single assumed-current table.
+// schema. The generated DDL is plain CREATE statements without embedded
+// semicolons, so splitting on them keeps each object addressable.
 function expectedObjects(ddl: string): ExpectedObject[] {
   return ddl
     .split(";")
@@ -61,6 +62,17 @@ function expectedObjects(ddl: string): ExpectedObject[] {
     });
 }
 
+async function liveObjects(
+  client: ReturnType<typeof createClient>,
+): Promise<Map<string, string>> {
+  const res = await client.execute(
+    "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index')",
+  );
+  return new Map(
+    res.rows.map((row) => [String(row.name), String(row.sql ?? "")]),
+  );
+}
+
 // `prisma db push` cannot reach a libsql:// database (Prisma's SQLite connector
 // rejects the protocol), so schema creation and verification go through the
 // same libSQL client the app uses.
@@ -70,53 +82,45 @@ async function main() {
   const { url, authToken } = resolveDatasource(process.env);
   const client = createClient(authToken ? { url, authToken } : { url });
   try {
-    const liveRows = await client.execute(
-      "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index')",
+    const live = await liveObjects(client);
+    const divergent = expected.filter(
+      (object) =>
+        live.has(object.name) &&
+        norm(live.get(object.name)!) !== norm(object.sql),
     );
-    const live = new Map(
-      liveRows.rows.map((row) => [String(row.name), String(row.sql ?? "")]),
-    );
-
-    const present = expected.filter((object) => live.has(object.name));
-    if (present.length === 0) {
-      await client.executeMultiple(ddl);
-    }
-
-    const mismatched = expected.filter((object) => {
-      const found = live.get(object.name);
-      return (
-        present.length > 0 &&
-        (found === undefined || norm(found) !== norm(object.sql))
-      );
-    });
-    if (mismatched.length > 0) {
+    if (divergent.length > 0) {
       console.error(
-        `El schema en ${url} no coincide con prisma/schema.prisma: ${mismatched
+        `El schema en ${url} no coincide con prisma/schema.prisma: ${divergent
           .map((object) => object.name)
           .join(", ")}`,
       );
       process.exitCode = 1;
       return;
     }
-    if (present.length > 0) {
+
+    const missing = expected.filter((object) => !live.has(object.name));
+    if (missing.length === 0) {
       console.log(`Schema al día en ${url}`);
       return;
     }
 
-    const applied = await client.execute(
-      "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index')",
+    // batch runs the missing DDL inside one transaction, so an interrupted or
+    // failed apply leaves nothing half-created and a retry re-applies only what
+    // is still missing.
+    await client.batch(
+      missing.map((object) => object.sql),
+      "write",
     );
-    const after = new Map(
-      applied.rows.map((row) => [String(row.name), String(row.sql ?? "")]),
-    );
-    const missing = expected.filter(
+
+    const after = await liveObjects(client);
+    const pending = expected.filter(
       (object) =>
         after.get(object.name) === undefined ||
         norm(after.get(object.name)!) !== norm(object.sql),
     );
-    if (missing.length > 0) {
+    if (pending.length > 0) {
       console.error(
-        `El schema aplicado en ${url} no coincide con prisma/schema.prisma: ${missing
+        `El schema aplicado en ${url} no coincide con prisma/schema.prisma: ${pending
           .map((object) => object.name)
           .join(", ")}`,
       );
