@@ -73,7 +73,7 @@ export default function LoginPage() {
     <main className="min-h-screen bg-[#0b1220] text-white flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15 shrink-0">
+          <div className="w-11 h-11 rounded-surface bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15 shrink-0">
             <Building2 className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -86,7 +86,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <section className="bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-8">
+        <section className="bg-white text-slate-900 rounded-surface shadow-overlay border border-slate-200 p-6 sm:p-8">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-[#0f172a]">Iniciar sesión</h2>
             <p className="text-sm text-slate-600 mt-1">
@@ -113,7 +113,7 @@ export default function LoginPage() {
                   aria-describedby={error ? "login-error" : undefined}
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
+                  className="w-full rounded-control border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
                   placeholder="admin"
                 />
               </div>
@@ -135,7 +135,7 @@ export default function LoginPage() {
                   aria-describedby={error ? "login-error" : undefined}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
+                  className="w-full rounded-control border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm"
                   placeholder="••••••••"
                 />
               </div>
@@ -145,7 +145,7 @@ export default function LoginPage() {
               <p
                 id="login-error"
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                className="flex items-start gap-2 rounded-control border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
               >
                 <CircleAlert className="w-4 h-4 mt-0.5 shrink-0" />
                 {error}
@@ -155,7 +155,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f172a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e293b] disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-control bg-[#0f172a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e293b] disabled:opacity-60"
             >
               {submitting ? (
                 "Ingresando…"
@@ -169,7 +169,7 @@ export default function LoginPage() {
           </form>
         </section>
 
-        <p className="mt-4 text-center text-[11px] text-slate-400">
+        <p className="mt-4 text-center text-xs text-slate-400">
           Acceso restringido ·{" "}
           <Link href="/" className="text-slate-300 underline hover:text-white">
             Ir al tablero

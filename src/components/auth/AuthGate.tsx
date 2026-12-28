@@ -113,7 +113,7 @@ export default function AuthGate() {
   return (
     <main className="min-h-screen bg-[#0b1220] text-white flex items-center justify-center px-4">
       <div className="w-full max-w-sm text-center">
-        <div className="mx-auto w-12 h-12 rounded-xl bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15">
+        <div className="mx-auto w-12 h-12 rounded-surface bg-gradient-to-br from-[#1e3a8a] to-emerald-600 flex items-center justify-center border border-white/15">
           <Building2 className="w-6 h-6" />
         </div>
         {status.kind === "checking" ? (
@@ -131,14 +131,14 @@ export default function AuthGate() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-control text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15"
               >
                 Reintentar
               </button>
               <button
                 type="button"
                 onClick={redirectToLogin}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-control text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Ir al login

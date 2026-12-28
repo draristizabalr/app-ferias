@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @source "../";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
   --background: 0 0% 100%;
   --foreground: 222.2 84% 4.9%;
@@ -23,29 +21,33 @@
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
   --ring: 222.2 84% 4.9%;
-  --radius: 0.5rem;
 }
 
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 210 40% 98%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 212.7 26.8% 83.9%;
+@theme {
+  /* Escala tipográfica 12-30 px (mínimo 12 px) */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+
+  /* Radios unificados: control (inputs/botones/chips) y surface (cards/modales) */
+  --radius-control: 0.5rem;
+  --radius-surface: 0.75rem;
+
+  /* Sombras unificadas: surface (cards), raised (header/toast), overlay (modales/drawer) */
+  --shadow-surface: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-raised: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-overlay: 0 25px 50px -12px rgb(0 0 0 / 0.25);
 }
 
 @theme inline {
@@ -68,9 +70,8 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -91,12 +92,6 @@
   textarea:not(:placeholder-shown),
   select:not(:placeholder-shown) {
     @apply bg-background;
-  }
-
-  .dark input,
-  .dark textarea,
-  .dark select {
-    @apply bg-background/95;
   }
 
   input:disabled,
@@ -122,7 +117,7 @@
   pre,
   code {
     @apply bg-muted text-muted-foreground;
-    @apply rounded px-[0.3em] py-[0.2em];
+    @apply rounded-control px-[0.3em] py-[0.2em];
   }
 
   table {
@@ -171,7 +166,7 @@
     @apply flex items-center justify-center;
     @apply min-h-[200px];
     @apply bg-gradient-to-br from-white/5 to-white/10;
-    @apply rounded-xl;
+    @apply rounded-surface;
     @apply backdrop-blur-sm;
   }
 
@@ -182,19 +177,19 @@
     @apply border-t-primary;
     @apply rounded-full;
     @apply animate-spin;
-    @apply shadow-lg;
+    @apply shadow-raised;
   }
 
   .card {
     @apply bg-card text-card-foreground;
     @apply border border-border;
-    @apply rounded-lg shadow-sm;
+    @apply rounded-surface shadow-surface;
   }
 
   .popover {
     @apply bg-popover text-popover-foreground;
     @apply border border-border;
-    @apply shadow-md rounded-md;
+    @apply shadow-raised rounded-control;
   }
 
   .text-muted {
