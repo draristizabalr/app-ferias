@@ -19,6 +19,7 @@ function runSeed(env: Record<string, string>) {
   if (result.exitCode !== 0) {
     throw new Error(`prisma/seed.ts falló: ${result.stderr.toString()}`);
   }
+  return result.stdout.toString();
 }
 
 function pushSchema() {
@@ -55,7 +56,14 @@ afterAll(() => {
 
 describe("prisma/seed.ts", () => {
   it("crea el usuario ADMIN inicial con la contraseña hasheada y el estado semilla", async () => {
-    runSeed({ ADMIN_USERNAME: "", ADMIN_PASSWORD: "", JWT_SECRET: "x" });
+    const stdout = runSeed({
+      ADMIN_USERNAME: "",
+      ADMIN_PASSWORD: "",
+      JWT_SECRET: "x",
+    });
+    expect(stdout.trim()).toBe(
+      "Base sembrada: 21 requisitos, 84 expedientes maestros (version v3_jerarquico)",
+    );
 
     const users = await rows(
       "SELECT id, username, passwordHash, role FROM User",

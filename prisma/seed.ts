@@ -9,6 +9,6 @@ const state = await resetState(
   "SEED",
 );
 console.log(
-  `Base sembrada: usuario ${admin.username}, ${state.catalog.length} requisitos, ${state.masters.length} expedientes maestros (version ${state.version})`,
+  `Base sembrada: ${state.catalog.length} requisitos, ${state.masters.length} expedientes maestros (version ${state.version})`,
 );
 await prisma.$disconnect();
