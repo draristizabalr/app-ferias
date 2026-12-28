@@ -335,6 +335,9 @@ export default function FeriaApp({
           if (saveContext === "drawer" && drawerSnapshotRef.current !== null) {
             drawerSnapshotRef.current = saved;
           }
+          if (decretoSnapshotRef.current !== null) {
+            decretoSnapshotRef.current = saved.decreto;
+          }
           setIsDirty(!sameSavePayload(payloadRef.current, saved));
           setSaveStatus("saved");
           return;
