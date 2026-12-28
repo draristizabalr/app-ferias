@@ -312,6 +312,7 @@ export default function FeriaApp({
   });
   const suppressSaveRef = React.useRef(false);
   const savingRef = React.useRef(false);
+  const saveContextQueueRef = React.useRef<Array<"drawer" | "other">>([]);
   const drawerSnapshotRef = React.useRef<SavePayload | null>(null);
   const decretoSnapshotRef = React.useRef<SavePayload["decreto"] | null>(null);
   const saverRef = React.useRef<StateSaver | null>(null);
@@ -330,11 +331,9 @@ export default function FeriaApp({
           savingRef.current = false;
           const saved = event.payload;
           savedPayloadRef.current = saved;
-          if (drawerSnapshotRef.current !== null) {
+          const saveContext = saveContextQueueRef.current.shift();
+          if (saveContext === "drawer" && drawerSnapshotRef.current !== null) {
             drawerSnapshotRef.current = saved;
-          }
-          if (decretoSnapshotRef.current !== null) {
-            decretoSnapshotRef.current = saved.decreto;
           }
           setIsDirty(!sameSavePayload(payloadRef.current, saved));
           setSaveStatus("saved");
@@ -342,6 +341,7 @@ export default function FeriaApp({
         }
         if (event.type === "unauthorized") {
           savingRef.current = false;
+          saveContextQueueRef.current = [];
           clearStoredToken();
           router.replace("/login");
           setSaveStatus("idle");
@@ -349,6 +349,7 @@ export default function FeriaApp({
         }
         if (event.type === "error") {
           savingRef.current = false;
+          saveContextQueueRef.current.shift();
           setSaveStatus("error");
           setIsDirty(
             !sameSavePayload(payloadRef.current, savedPayloadRef.current),
@@ -357,6 +358,7 @@ export default function FeriaApp({
           return;
         }
         savingRef.current = false;
+        saveContextQueueRef.current = [];
         suppressSaveRef.current = true;
         const serverPayload = event.state;
         payloadRef.current = serverPayload;
@@ -381,6 +383,9 @@ export default function FeriaApp({
   }
   const submitSave = (explicitPayload?: SavePayload) => {
     payloadRef.current = explicitPayload ?? { catalog, masters, decreto };
+    saveContextQueueRef.current.push(
+      drawerSnapshotRef.current !== null ? "drawer" : "other",
+    );
     saverRef.current?.requestSave();
   };
   const isFirstRender = React.useRef(true);
