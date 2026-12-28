@@ -150,10 +150,16 @@ src/
 2. `POST /api/auth/login` busca el usuario en la tabla `User`, verifica la contraseña
    contra su hash scrypt y devuelve un JWT HS256 de 8 horas (con `uid` del usuario) que
    la página de login guarda en `sessionStorage`.
-3. Cada interacción del usuario actualiza el estado en memoria del cliente; un efecto
-   con debounce de 400 ms envía `PUT /api/state` con `{ catalog, masters, decreto }`,
+3. Cada interacción del usuario actualiza el estado en memoria del cliente como
+   borrador local; no hay guardado automático. El guardado es explícito: el botón
+   «Guardar cambios» del header o los botones de guardado después de cada formulario
+   (drawer del expediente, modal del decreto, alta/eliminación de expedientes, panel
+   de catálogo de Admin) envían `PUT /api/state` con `{ catalog, masters, decreto }`,
    `Authorization: Bearer <JWT>` e `If-Match: <updatedAt>` (revisión devuelta por el
-   último `GET` o `PUT`). Un `401` limpia la sesión y redirige a `/login`.
+   último `GET` o `PUT`). El badge del header muestra «Sin cambios», «Cambios sin
+   guardar», «Guardando…», «Guardado» o «Error al guardar». Cerrar el drawer o el modal
+   del decreto sin guardar descarta los cambios de ese formulario. Un `401` limpia la
+   sesión y redirige a `/login`.
 4. `PUT /api/state` exige JWT (401 si falta, está vencido o no coincide), exige
    `If-Match` (428) y valida el payload completo con zod (estados dentro del ciclo
    permitido, ids de catálogo y maestros únicos, `parentId` de hijos coherente). La
@@ -162,9 +168,9 @@ src/
    payload inválido devuelve `400` con `{ error, issues }` y no toca la base. En la
    misma transacción se inserta el `StateChange` con el usuario del JWT y el resumen
    del diff.
-5. Los respaldos JSON exportados desde la UI se re-importan por el mismo `PUT`, y
-   "Restaurar V13" actualiza el estado local (que se persiste igual que cualquier
-   cambio). `POST /api/state/reset` hace la restauración autoritativa en servidor,
+5. Los respaldos JSON exportados desde la UI se re-importan y persisten con el mismo
+   `PUT`, y "Restaurar V13" guarda el estado restaurado con `PUT`. `POST /api/state/reset`
+   hace la restauración autoritativa en servidor,
    exige JWT + cuerpo `{"confirm":"RESET"}` (`400` si falta la confirmación) y queda
    auditada; `GET /api/state/history` muestra el historial de cambios.
 6. En la UI, la cabecera agrupa exportar/importar/restaurar en el menú «Datos»; las
@@ -206,6 +212,12 @@ src/
   confirmación; `reset` restaura la semilla; auditoría: `INIT`/`UPDATE`/`RESET` con
   usuario, `updatedBy`, `summary` del diff, `userId` vinculado desde el JWT e
   historial protegido con 401 (16 tests).
+- `src/lib/state/__tests__/state-saver.test.ts`: `StateSaver` no envía ningún `PUT`
+  hasta que se pide un guardado explícito, serializa cambios rápidos encadenando la
+  revisión `If-Match`, recupera la revisión con `GET` ante 409 sin sobrescribir, corta
+  ante 401 y reporta errores/500/timeout o respuestas sin JSON válido sin bloquear los
+  guardados siguientes; el evento `saved` incluye el payload efectivamente guardado e
+  invoca `fetch` con el receiver global para no romper `window.fetch` (9 tests).
 - `src/lib/state/__tests__/changes.test.ts`: `summarizeStateChange` cuenta
   altas/cambios/bajas de catálogo, maestros e hijos y si cambió el decreto; estado
   idéntico da todo en cero y sin estado previo todo es alta (3 tests).
@@ -222,10 +234,10 @@ src/
   `prisma/dev.db`, URL de Turso con auth token por `DATABASE_URL`/`TURSO_*`, valores
   vacíos tratados como no configurados; URL `file:` relativas resueltas contra
   `prisma/` como hacía el conector SQLite de Prisma) (6 tests).
-- Total: 70 tests
+- Total: 79 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
-  estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
-  restauración con `POST /api/state/reset`.
+  estado del decreto desde la UI que no se persiste hasta pulsar el botón de guardado
+  y queda visible en SQLite/SSR tras recargar, y restauración con `POST /api/state/reset`.
 
 ## Despliegue en Vercel (Turso / libSQL)
 

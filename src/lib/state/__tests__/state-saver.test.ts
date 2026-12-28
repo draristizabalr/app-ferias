@@ -341,3 +341,66 @@ test("un GET de recuperación sin JSON válido emite error y libera la cola", as
   expect(requests).toEqual(["PUT", "GET", "PUT"]);
   expect(saver.currentRevision).toBe("rev-5");
 });
+
+test("no envía PUT hasta que se pide un guardado explícito", async () => {
+  const events: StateSaverEvent[] = [];
+  let calls = 0;
+  let savedEvent: StateSaverEvent | null = null;
+  let resolveSaved = () => {};
+  const saved = new Promise<void>((resolve) => {
+    resolveSaved = resolve;
+  });
+  const fetchImpl = (async () => {
+    calls++;
+    return jsonResponse({ updatedAt: "rev-2" });
+  }) as unknown as typeof fetch;
+  const current = payload("p1");
+  const saver = new StateSaver({
+    initialRevision: "rev-1",
+    getToken: () => "tok",
+    getPayload: () => current,
+    onEvent: (event) => {
+      events.push(event);
+      if (event.type === "saved") {
+        savedEvent = event;
+        resolveSaved();
+      }
+    },
+    fetchImpl,
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(calls).toBe(0);
+  expect(events).toEqual([]);
+
+  saver.requestSave();
+  await saved;
+  expect(calls).toBe(1);
+  expect(savedEvent).toMatchObject({ type: "saved", payload: current });
+});
+
+test("llama a fetch con el receiver global para no romper window.fetch", async () => {
+  const receivers: unknown[] = [];
+  let resolveSaved = () => {};
+  const saved = new Promise<void>((resolve) => {
+    resolveSaved = resolve;
+  });
+  const fetchImpl = function (this: unknown) {
+    receivers.push(this);
+    return Promise.resolve(jsonResponse({ updatedAt: "rev-2" }));
+  } as unknown as typeof fetch;
+  const saver = new StateSaver({
+    initialRevision: "rev-1",
+    getToken: () => "tok",
+    getPayload: () => payload("p1"),
+    onEvent: (event) => {
+      if (event.type === "saved") resolveSaved();
+    },
+    fetchImpl,
+  });
+
+  saver.requestSave();
+  await saved;
+
+  expect(receivers).toEqual([globalThis]);
+});

@@ -38,7 +38,7 @@ import {
   X,
 } from "lucide-react";
 import { clearStoredToken, getStoredToken } from "@/lib/auth/session";
-import { StateSaver } from "@/lib/state/state-saver";
+import { StateSaver, type SavePayload } from "@/lib/state/state-saver";
 import { useDialogA11y } from "@/components/ui/useDialogA11y";
 import {
   DECRETO_ESTADOS,
@@ -163,6 +163,14 @@ const SEMAFORO_LABELS: Record<string, string> = {
   apto: "Aptos para Permiso (100%)",
 };
 
+function sameSavePayload(a: SavePayload, b: SavePayload): boolean {
+  return (
+    a.catalog === b.catalog &&
+    a.masters === b.masters &&
+    a.decreto === b.decreto
+  );
+}
+
 function computeKpis(list: ComputedMaster[]) {
   const totalMaestros = list.length;
   let totalHijos = 0;
@@ -242,6 +250,7 @@ export default function FeriaApp({
   const [saveStatus, setSaveStatus] = React.useState<
     "idle" | "saving" | "saved" | "error"
   >("idle");
+  const [isDirty, setIsDirty] = React.useState(false);
   const [selectedDate, setSelectedDate] = React.useState("2027-01-09");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterTipo, setFilterTipo] = React.useState("ALL");
@@ -295,8 +304,16 @@ export default function FeriaApp({
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3200);
   };
-  const payloadRef = React.useRef({ catalog, masters, decreto });
+  const payloadRef = React.useRef<SavePayload>({ catalog, masters, decreto });
+  const savedPayloadRef = React.useRef<SavePayload>({
+    catalog,
+    masters,
+    decreto,
+  });
   const suppressSaveRef = React.useRef(false);
+  const savingRef = React.useRef(false);
+  const drawerSnapshotRef = React.useRef<SavePayload | null>(null);
+  const decretoSnapshotRef = React.useRef<SavePayload["decreto"] | null>(null);
   const saverRef = React.useRef<StateSaver | null>(null);
   if (saverRef.current === null) {
     saverRef.current = new StateSaver({
@@ -305,29 +322,55 @@ export default function FeriaApp({
       getPayload: () => payloadRef.current,
       onEvent: (event) => {
         if (event.type === "saving") {
+          savingRef.current = true;
           setSaveStatus("saving");
           return;
         }
         if (event.type === "saved") {
+          savingRef.current = false;
+          const saved = event.payload;
+          savedPayloadRef.current = saved;
+          if (drawerSnapshotRef.current !== null) {
+            drawerSnapshotRef.current = saved;
+          }
+          if (decretoSnapshotRef.current !== null) {
+            decretoSnapshotRef.current = saved.decreto;
+          }
+          setIsDirty(!sameSavePayload(payloadRef.current, saved));
           setSaveStatus("saved");
           return;
         }
         if (event.type === "unauthorized") {
+          savingRef.current = false;
           clearStoredToken();
           router.replace("/login");
           setSaveStatus("idle");
           return;
         }
         if (event.type === "error") {
+          savingRef.current = false;
           setSaveStatus("error");
+          setIsDirty(
+            !sameSavePayload(payloadRef.current, savedPayloadRef.current),
+          );
           showToast(event.message, "error");
           return;
         }
+        savingRef.current = false;
         suppressSaveRef.current = true;
-        payloadRef.current = event.state;
+        const serverPayload = event.state;
+        payloadRef.current = serverPayload;
+        savedPayloadRef.current = serverPayload;
+        if (drawerSnapshotRef.current !== null) {
+          drawerSnapshotRef.current = serverPayload;
+        }
+        if (decretoSnapshotRef.current !== null) {
+          decretoSnapshotRef.current = serverPayload.decreto;
+        }
         setCatalog(event.state.catalog);
         setMasters(event.state.masters);
         setDecreto(event.state.decreto);
+        setIsDirty(false);
         setSaveStatus("saved");
         showToast(
           "Otro cliente guardó cambios. Se recargó el estado.",
@@ -336,6 +379,10 @@ export default function FeriaApp({
       },
     });
   }
+  const submitSave = (explicitPayload?: SavePayload) => {
+    payloadRef.current = explicitPayload ?? { catalog, masters, decreto };
+    saverRef.current?.requestSave();
+  };
   const isFirstRender = React.useRef(true);
   React.useEffect(() => {
     payloadRef.current = { catalog, masters, decreto };
@@ -347,10 +394,7 @@ export default function FeriaApp({
       suppressSaveRef.current = false;
       return;
     }
-    const timer = setTimeout(() => {
-      saverRef.current?.requestSave();
-    }, 400);
-    return () => clearTimeout(timer);
+    setIsDirty(!sameSavePayload(payloadRef.current, savedPayloadRef.current));
   }, [catalog, masters, decreto]);
   const activeCatalog = React.useMemo(
     () => catalog.filter((c) => c.activo),
@@ -1013,9 +1057,15 @@ Alcald\xEDa de Manizales`;
       try {
         const parsed = JSON.parse(String(evt.target?.result ?? ""));
         if (Array.isArray(parsed.masters) && Array.isArray(parsed.catalog)) {
+          const nextDecreto = parsed.decreto ?? decreto;
           setCatalog(parsed.catalog);
           setMasters(parsed.masters);
           if (parsed.decreto) setDecreto(parsed.decreto);
+          submitSave({
+            catalog: parsed.catalog,
+            masters: parsed.masters,
+            decreto: nextDecreto,
+          });
           showToast("Respaldo JSON importado correctamente.");
         } else {
           showToast("Archivo JSON inv\xE1lido.", "error");
@@ -1029,11 +1079,14 @@ Alcald\xEDa de Manizales`;
   };
   const handleRestoreBase = () => {
     const freshCat = buildInitialCatalog();
+    const freshMasters = buildInitialDataset(freshCat);
     setCatalog(freshCat);
-    setMasters(buildInitialDataset(freshCat));
+    setMasters(freshMasters);
+    drawerSnapshotRef.current = null;
     setDrawerTarget(null);
     setConfirmResetOpen(false);
     showToast("Base V13 restaurada (84 maestros + 78 hijos).");
+    submitSave({ catalog: freshCat, masters: freshMasters, decreto });
   };
   const activeDrawerMaster = drawerTarget
     ? mastersComputed.find((m) => m.id === drawerTarget.masterId)
@@ -1053,11 +1106,49 @@ Alcald\xEDa de Manizales`;
     (matrixPage - 1) * MATRIX_PAGE_SIZE,
     matrixPage * MATRIX_PAGE_SIZE,
   );
+  const closeDrawer = (discard = true) => {
+    const snapshot = drawerSnapshotRef.current;
+    if (discard && snapshot && !savingRef.current) {
+      payloadRef.current = snapshot;
+      setCatalog(snapshot.catalog);
+      setMasters(snapshot.masters);
+      setDecreto(snapshot.decreto);
+      setIsDirty(!sameSavePayload(snapshot, savedPayloadRef.current));
+    }
+    drawerSnapshotRef.current = null;
+    setDrawerTarget(null);
+  };
+  const closeDecretoModal = (discard = true) => {
+    const snapshot = decretoSnapshotRef.current;
+    if (discard && snapshot && !savingRef.current) {
+      const restored = { ...payloadRef.current, decreto: snapshot };
+      payloadRef.current = restored;
+      setDecreto(snapshot);
+      setIsDirty(!sameSavePayload(restored, savedPayloadRef.current));
+    }
+    decretoSnapshotRef.current = null;
+    setDecretoModalOpen(false);
+  };
+  const handleDecretoSaveAndClose = () => {
+    decretoSnapshotRef.current = null;
+    setDecretoModalOpen(false);
+    if (isDirty) submitSave();
+  };
+  React.useEffect(() => {
+    if (Boolean(activeDrawerMaster) && drawerSnapshotRef.current === null) {
+      drawerSnapshotRef.current = payloadRef.current;
+    }
+  }, [activeDrawerMaster]);
+  React.useEffect(() => {
+    if (decretoModalOpen && decretoSnapshotRef.current === null) {
+      decretoSnapshotRef.current = payloadRef.current.decreto;
+    }
+  }, [decretoModalOpen]);
   const drawerDialogRef = useDialogA11y(Boolean(activeDrawerMaster), () =>
-    setDrawerTarget(null),
+    closeDrawer(true),
   );
   const decretoDialogRef = useDialogA11y(decretoModalOpen, () =>
-    setDecretoModalOpen(false),
+    closeDecretoModal(true),
   );
   const crudDialogRef = useDialogA11y(Boolean(crudModal), () =>
     setCrudModal(null),
@@ -1208,14 +1299,18 @@ Alcald\xEDa de Manizales`;
                 {
                   role: "status",
                   "aria-live": "polite",
-                  className: `inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${saveStatus === "error" ? "bg-rose-500/20 text-rose-200 border-rose-400/30" : saveStatus === "saving" ? "bg-sky-500/20 text-sky-200 border-sky-400/30" : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"}`,
+                  className: `inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${saveStatus === "error" ? "bg-rose-500/20 text-rose-200 border-rose-400/30" : saveStatus === "saving" ? "bg-sky-500/20 text-sky-200 border-sky-400/30" : isDirty ? "bg-amber-500/20 text-amber-200 border-amber-400/30" : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"}`,
                 },
                 React.createElement(Save, { className: "w-3 h-3" }),
                 saveStatus === "saving"
                   ? "Guardando…"
                   : saveStatus === "error"
                     ? "Error al guardar"
-                    : "Guardado autom\xE1tico",
+                    : isDirty
+                      ? "Cambios sin guardar"
+                      : saveStatus === "saved"
+                        ? "Guardado"
+                        : "Sin cambios",
               ),
             ),
             React.createElement(
@@ -1228,6 +1323,18 @@ Alcald\xEDa de Manizales`;
         React.createElement(
           "div",
           { className: "relative flex items-center gap-2 flex-wrap" },
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: () => submitSave(),
+              disabled: saveStatus === "saving" || !isDirty,
+              className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-bold border motion-safe:transition ${isDirty && saveStatus !== "saving" ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500" : "bg-white/10 text-slate-300 border-white/15 cursor-not-allowed"}`,
+              title: "Guardar los cambios pendientes",
+            },
+            React.createElement(Save, { className: "w-3.5 h-3.5" }),
+            saveStatus === "saving" ? "Guardando…" : "Guardar cambios",
+          ),
           React.createElement(
             "button",
             {
@@ -3159,6 +3266,30 @@ Alcald\xEDa de Manizales`;
                       ),
                     ),
               ),
+              React.createElement(
+                "div",
+                {
+                  className:
+                    "flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200",
+                },
+                isDirty &&
+                  React.createElement(
+                    "span",
+                    { className: "text-xs font-semibold text-amber-700" },
+                    "Cambios sin guardar",
+                  ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => submitSave(),
+                    disabled: saveStatus === "saving" || !isDirty,
+                    className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-bold border motion-safe:transition ${isDirty && saveStatus !== "saving" ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600" : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"}`,
+                  },
+                  React.createElement(Save, { className: "w-3.5 h-3.5" }),
+                  saveStatus === "saving" ? "Guardando…" : "Guardar cambios",
+                ),
+              ),
             ),
         ),
     ),
@@ -3174,7 +3305,7 @@ Alcald\xEDa de Manizales`;
           "div",
           {
             onClick: (e) => {
-              if (e.target === e.currentTarget) setDrawerTarget(null);
+              if (e.target === e.currentTarget) closeDrawer(true);
             },
             className:
               "fixed inset-0 z-40 flex justify-end bg-slate-900/55 backdrop-blur-[1px]",
@@ -3240,7 +3371,7 @@ Alcald\xEDa de Manizales`;
                 {
                   type: "button",
                   "aria-label": "Cerrar detalle del expediente",
-                  onClick: () => setDrawerTarget(null),
+                  onClick: () => closeDrawer(true),
                   className: "p-1.5 rounded-control hover:bg-white/10",
                 },
                 React.createElement(X, { className: "w-5 h-5" }),
@@ -3899,6 +4030,30 @@ Alcald\xEDa de Manizales`;
                 ),
               ),
             ),
+            React.createElement(
+              "div",
+              {
+                className:
+                  "shrink-0 border-t border-slate-200 bg-white px-5 py-3 flex flex-wrap items-center justify-end gap-2",
+              },
+              isDirty &&
+                React.createElement(
+                  "span",
+                  { className: "text-xs font-semibold text-amber-700" },
+                  "Cambios sin guardar",
+                ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => submitSave(),
+                  disabled: saveStatus === "saving" || !isDirty,
+                  className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-bold border motion-safe:transition ${isDirty && saveStatus !== "saving" ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600" : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"}`,
+                },
+                React.createElement(Save, { className: "w-3.5 h-3.5" }),
+                saveStatus === "saving" ? "Guardando…" : "Guardar cambios",
+              ),
+            ),
           ),
         );
       })(),
@@ -3907,7 +4062,7 @@ Alcald\xEDa de Manizales`;
         "div",
         {
           onClick: (e) => {
-            if (e.target === e.currentTarget) setDecretoModalOpen(false);
+            if (e.target === e.currentTarget) closeDecretoModal(true);
           },
           className:
             "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4",
@@ -3943,7 +4098,7 @@ Alcald\xEDa de Manizales`;
               {
                 type: "button",
                 "aria-label": "Cerrar modal del decreto",
-                onClick: () => setDecretoModalOpen(false),
+                onClick: () => closeDecretoModal(true),
               },
               React.createElement(X, { className: "w-4 h-4" }),
             ),
@@ -4039,11 +4194,13 @@ Alcald\xEDa de Manizales`;
             React.createElement(
               "button",
               {
-                onClick: () => setDecretoModalOpen(false),
+                type: "button",
+                onClick: handleDecretoSaveAndClose,
+                disabled: saveStatus === "saving",
                 className:
-                  "px-4 py-2 rounded-control text-xs font-bold bg-[#0f172a] text-white",
+                  "px-4 py-2 rounded-control text-xs font-bold bg-[#0f172a] text-white disabled:opacity-60",
               },
-              "Guardar y Cerrar",
+              saveStatus === "saving" ? "Guardando…" : "Guardar y Cerrar",
             ),
           ),
         ),
@@ -4237,9 +4394,11 @@ Alcald\xEDa de Manizales`;
                       hijos: [],
                     },
                   };
-                  setMasters((prev) => [newMaster, ...prev]);
+                  const nextMasters = [newMaster, ...masters];
+                  setMasters(nextMasters);
                   setCrudModal(null);
                   showToast("Expediente maestro creado.");
+                  submitSave({ catalog, masters: nextMasters, decreto });
                 },
                 className:
                   "px-4 py-2 rounded-control bg-emerald-700 text-white font-bold",
@@ -4299,11 +4458,13 @@ Alcald\xEDa de Manizales`;
               "button",
               {
                 onClick: () => {
-                  setMasters((prev) =>
-                    prev.filter((m) => m.id !== deleteConfirm),
+                  const nextMasters = masters.filter(
+                    (m) => m.id !== deleteConfirm,
                   );
+                  setMasters(nextMasters);
                   setDeleteConfirm(null);
                   showToast("Expediente eliminado.");
+                  submitSave({ catalog, masters: nextMasters, decreto });
                 },
                 className:
                   "px-3 py-1.5 rounded-control bg-rose-700 text-white text-xs font-bold",

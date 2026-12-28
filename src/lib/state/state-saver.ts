@@ -8,7 +8,7 @@ export type SavePayload = {
 
 export type StateSaverEvent =
   | { type: "saving" }
-  | { type: "saved"; updatedAt: string }
+  | { type: "saved"; updatedAt: string; payload: SavePayload }
   | { type: "conflict"; state: SavePayload; updatedAt: string }
   | { type: "unauthorized" }
   | { type: "error"; message: string };
@@ -88,7 +88,7 @@ export class StateSaver {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
     try {
-      return await this.fetchImpl(input, {
+      return await this.fetchImpl.call(globalThis, input, {
         ...init,
         signal: controller.signal,
       });
@@ -113,6 +113,7 @@ export class StateSaver {
       return;
     }
     this.onEvent({ type: "saving" });
+    const payload = this.getPayload();
     let response: Response;
     try {
       response = await this.fetchWithTimeout("/api/state", {
@@ -122,7 +123,7 @@ export class StateSaver {
           "If-Match": this.revision,
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(this.getPayload()),
+        body: JSON.stringify(payload),
       });
     } catch {
       this.reportError();
@@ -147,7 +148,7 @@ export class StateSaver {
       return;
     }
     this.revision = saved.updatedAt;
-    this.onEvent({ type: "saved", updatedAt: saved.updatedAt });
+    this.onEvent({ type: "saved", updatedAt: saved.updatedAt, payload });
   }
 
   private async recoverFromConflict(token: string): Promise<void> {
