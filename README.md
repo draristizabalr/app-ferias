@@ -17,7 +17,7 @@ toolchain corre con **Bun**.
 
 ```bash
 bun install
-bun run db:setup   # crea prisma/dev.db y siembra la base V13 (21 requisitos, 84 maestros, 78 hijos)
+bun run db:setup   # crea prisma/dev.db, la cuenta ADMIN inicial y siembra la base V13 (21 requisitos, 84 maestros, 78 hijos)
 bun run dev        # http://localhost:3000
 ```
 
@@ -181,11 +181,19 @@ src/
   `{ aptos: 0, conBloqueantes: 145, alertasVigencia: 0, externos: 5 }` y hash sha256 del
   dataset con métricas calculadas; más pruebas de reglas (cobertura de fechas,
   herencia padre–hijo, override, jurisdicción externa, `makeReqs`, `emptyMeta`).
-- `src/lib/auth/__tests__/auth.test.ts`: credenciales ADMIN por defecto y por entorno,
-  comparación segura, firma/verificación del JWT y rechazo de token manipulado,
-  vencido, con otro secreto, malformado o con `alg` distinto de HS256 (6 tests).
-- `src/lib/auth/__tests__/auth-api.test.ts`: `POST /api/auth/login` (200 con JWT
-  válido, 401 con credenciales inválidas, 400 con JSON/campos inválidos, 500
+- `src/lib/auth/__tests__/auth.test.ts`: credenciales semilla ADMIN (defaults y
+  overrides por entorno), firma/verificación del JWT con claim `uid`, y rechazo de
+  token manipulado, vencido, con otro secreto, malformado o con `alg` distinto de
+  HS256 (5 tests).
+- `src/lib/auth/__tests__/password.test.ts`: hash scrypt con sal aleatoria (no expone
+  la contraseña, dos hashes difieren), verificación correcta/incorrecta y rechazo de
+  hashes malformados o con parámetros inválidos (3 tests).
+- `src/lib/auth/__tests__/seed.test.ts`: `prisma/seed.ts` crea el usuario ADMIN con
+  contraseña hasheada, el estado V13 y un `StateChange` `SEED`; es idempotente (no
+  duplica ni pisa la contraseña) y respeta `ADMIN_USERNAME`/`ADMIN_PASSWORD` (3 tests).
+- `src/lib/auth/__tests__/auth-api.test.ts`: `POST /api/auth/login` contra la tabla
+  `User` en SQLite temporal (200 con JWT y `uid`, 401 con credenciales inválidas,
+  contraseña no guardada en texto plano, 400 con JSON/campos inválidos, 500
   fail-closed en producción sin `JWT_SECRET`) y `GET /api/auth/me` (200 con Bearer,
   401 sin token, con token inválido y con payload/firma manipulados) (7 tests).
 - `src/lib/auth/__tests__/session.test.ts`: guardar, leer y limpiar el JWT en
@@ -195,18 +203,26 @@ src/
   auto-inicialización en `GET`, persistencia en `PUT`, y rechazo sin mutación de JSON
   malformado, payload inválido, ids duplicados, `parentId` inconsistente, estados
   fuera del ciclo, falta de `If-Match` (428), `If-Match` vencido (409) y reset sin
-  confirmación; `reset` restaura la semilla (12 tests).
+  confirmación; `reset` restaura la semilla; auditoría: `INIT`/`UPDATE`/`RESET` con
+  usuario, `updatedBy`, `summary` del diff, `userId` vinculado desde el JWT e
+  historial protegido con 401 (16 tests).
+- `src/lib/state/__tests__/changes.test.ts`: `summarizeStateChange` cuenta
+  altas/cambios/bajas de catálogo, maestros e hijos y si cambió el decreto; estado
+  idéntico da todo en cero y sin estado previo todo es alta (3 tests).
 - `src/lib/feria/__tests__/search.test.ts`: predicado único de búsqueda admin
   (nombre, escenario, radicado GED, recorte de espacios, metadatos ausentes) que
   comparten la tabla de Administración y sus KPIs contextuales (5 tests).
 - `src/lib/ui/__tests__/design-tokens.test.ts`: regresión de tokens de diseño
   (escala tipográfica 12-30 px, radios/sombras unificados, sin tamaños arbitrarios
   ni utilidades heredadas, sin `.dark`, con `prefers-reduced-motion`) (5 tests).
+- `src/lib/__tests__/push.test.ts`: `prisma/push.ts` aplica el schema en una base
+  vacía (incluidas `User`, `FeriaState` y `StateChange`), reconoce la base al día y
+  falla ante una tabla divergente o faltante (3 tests).
 - `src/lib/__tests__/db.test.ts`: resolución del datasource (default local
   `prisma/dev.db`, URL de Turso con auth token por `DATABASE_URL`/`TURSO_*`, valores
   vacíos tratados como no configurados; URL `file:` relativas resueltas contra
   `prisma/` como hacía el conector SQLite de Prisma) (6 tests).
-- Total: 53 tests
+- Total: 70 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
   estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
   restauración con `POST /api/state/reset`.
@@ -232,8 +248,12 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
    export DATABASE_URL="libsql://app-ferias-<org>.turso.io"
    export DATABASE_AUTH_TOKEN="<token>"
    bun run db:push   # crea/verifica el schema en la base de DATABASE_URL
-   bun run db:seed   # opcional: siembra la base V13
+   bun run db:seed   # crea el usuario ADMIN inicial y siembra la base V13
    ```
+
+   Sobre una base Turso creada con el schema anterior (solo `FeriaState`), `db:push`
+   agrega las tablas faltantes `User` y `StateChange` en una transacción y no toca
+   `FeriaState`; después `db:seed` crea la cuenta ADMIN inicial con hash scrypt.
 
    `db:push` apunta a la misma base que la app (`DATABASE_URL`/`TURSO_DATABASE_URL` o
    `prisma/dev.db`), aplica el DDL por el cliente libSQL (`prisma db push` rechaza
@@ -255,16 +275,18 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
 
 3. Variables de entorno en Vercel (Project → Settings → Environment Variables):
 
-   | Variable              | Valor                                         |
-   | --------------------- | --------------------------------------------- |
-   | `DATABASE_URL`        | `libsql://app-ferias-<org>.turso.io`          |
-   | `DATABASE_AUTH_TOKEN` | token de Turso                                |
-   | `JWT_SECRET`          | secreto largo y aleatorio (obligatorio)       |
-   | `ADMIN_USERNAME`      | usuario del panel (opcional, default `admin`) |
-   | `ADMIN_PASSWORD`      | contraseña del panel (opcional)               |
+   | Variable              | Valor                                                   |
+   | --------------------- | ------------------------------------------------------- |
+   | `DATABASE_URL`        | `libsql://app-ferias-<org>.turso.io`                    |
+   | `DATABASE_AUTH_TOKEN` | token de Turso                                          |
+   | `JWT_SECRET`          | secreto largo y aleatorio (obligatorio)                 |
+   | `ADMIN_USERNAME`      | solo `db:seed`: usuario inicial (default `admin`)       |
+   | `ADMIN_PASSWORD`      | solo `db:seed`: contraseña inicial (default `E&M!cVV%`) |
 
    Se aceptan también los nombres `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (los que
-   inyecta la integración de Turso en Vercel) como fallback.
+   inyecta la integración de Turso en Vercel) como fallback. `ADMIN_USERNAME` y
+   `ADMIN_PASSWORD` no los lee la app en runtime: únicamente `db:seed` al crear la
+   cuenta; el login verifica contra la tabla `User`.
 
 4. Deploy: Vercel detecta Next.js y Bun (`bun.lock`); el `postinstall` corre
    `prisma generate`. `@prisma/adapter-libsql`, `@libsql/client` y `libsql` están en
@@ -273,6 +295,20 @@ usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una
 
 El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
 `prisma/dev.db`.
+
+### Errores típicos de login en Vercel
+
+- `500 {"error":"Autenticación no configurada"}` (líneas 41-44 de
+  `src/app/api/auth/login/route.ts`): falta `JWT_SECRET` en las Environment Variables
+  del proyecto (Production) o no se redeployó después de agregarla. La base valida la
+  contraseña y luego la firma falla cerrada porque en producción no hay secreto de
+  desarrollo.
+- `500 {"error":"Error interno"}` o `401` con la contraseña correcta: la base de
+  Turso no tiene la tabla `User` o la cuenta semilla; correr `bun run db:push &&
+bun run db:seed` apuntando a Turso.
+- `401 {"error":"Credenciales inválidas"}`: usuario/contraseña no coinciden con una
+  fila de `User`. `db:seed` no pisa la contraseña de un usuario existente; para
+  cambiarla hay que actualizar la fila o crear otro usuario con su hash scrypt.
 
 ### Variables de entorno: dónde vive cada una
 
@@ -287,8 +323,9 @@ El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
   `DATABASE_URL` la app usa `prisma/dev.db`.
 - **`.env.turso`** o variables de shell: solo para el `db:push` / `db:seed` puntual
   contra Turso, cargado con `set -a && . ./.env.turso && set +a`. También está ignorado.
-- **Panel de Vercel**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` y los
-  opcionales `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Nada de esto va al repo.
+- **Panel de Vercel**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` (runtime)
+  y los opcionales `ADMIN_USERNAME` / `ADMIN_PASSWORD` (solo `db:seed`). Nada de esto
+  va al repo.
 
 `.env`, `.env.local` y `.env.*.local` están en `.gitignore` para que ninguna credencial
 termine commiteada por accidente. Ojo con `bun run`: Bun carga `.env` en los scripts, así
@@ -312,6 +349,7 @@ referencia y oráculo de la migración. Three.js no se usa (0 referencias) y no 
   `localStorage` por la API. Se conserva el comportamiento y la estética originales; la
   descomposición en componentes por pestaña queda como refactor posterior.
 - `localhost` y datos son de ejemplo. La autenticación usa un JWT HS256 stateless
-  (token en `sessionStorage`) con una única cuenta ADMIN configurable por entorno; si
-  aparece multiusuario real, migrar a usuarios persistidos y sesiones revocables.
-  Todas las rutas del backend, incluida `GET /api/state`, exigen un JWT válido.
+  (token en `sessionStorage`) cuyos usuarios viven en la tabla `User` con hash scrypt;
+  cada escritura del estado queda auditada en `StateChange` con el usuario actor y el
+  resumen del diff. Todas las rutas del backend, incluida `GET /api/state`, exigen un
+  JWT válido.
