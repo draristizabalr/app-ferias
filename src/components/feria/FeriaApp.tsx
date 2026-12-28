@@ -939,7 +939,7 @@ Alcald\xEDa de Manizales`;
             {
               onClick: handleExportCSV,
               className:
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white",
+                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white",
             },
             React.createElement(Download, { className: "w-3.5 h-3.5" }),
             " Excel/CSV",
@@ -1066,7 +1066,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-slate-400" },
+            { className: "text-[10px] text-slate-500" },
             "31 Cont \xB7 7 Marco \xB7 5 Itin \xB7 41 \xDAnic",
           ),
         ),
@@ -1088,7 +1088,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-slate-400" },
+            { className: "text-[10px] text-slate-500" },
             "Heredan documentos del Padre",
           ),
         ),
@@ -1110,7 +1110,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-emerald-600" },
+            { className: "text-[10px] text-emerald-700" },
             "100% requisitos y vigencias",
           ),
         ),
@@ -1132,7 +1132,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-rose-600" },
+            { className: "text-[10px] text-rose-700" },
             "Excluye jurisdicci\xF3n externa",
           ),
         ),
@@ -1154,7 +1154,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-amber-600" },
+            { className: "text-[10px] text-amber-700" },
             "Documentos sin cobertura de fecha",
           ),
         ),
@@ -1176,7 +1176,7 @@ Alcald\xEDa de Manizales`;
           ),
           React.createElement(
             "div",
-            { className: "text-[10px] text-sky-600" },
+            { className: "text-[10px] text-sky-700" },
             "Solo coordinaci\xF3n (Reinado)",
           ),
         ),
@@ -1231,7 +1231,7 @@ Alcald\xEDa de Manizales`;
                 { className: "relative" },
                 React.createElement(Search, {
                   className:
-                    "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2",
+                    "w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2",
                 }),
                 React.createElement("input", {
                   type: "text",
@@ -1423,7 +1423,7 @@ Alcald\xEDa de Manizales`;
                           "mt-1 flex items-start gap-1.5 text-xs text-slate-600",
                       },
                       React.createElement(MapPin, {
-                        className: "w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5",
+                        className: "w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5",
                       }),
                       React.createElement("span", null, item.escenario),
                     ),
@@ -1434,7 +1434,7 @@ Alcald\xEDa de Manizales`;
                           "mt-0.5 flex items-center gap-1.5 text-xs text-slate-500",
                       },
                       React.createElement(Clock, {
-                        className: "w-3.5 h-3.5 text-slate-400 shrink-0",
+                        className: "w-3.5 h-3.5 text-slate-500 shrink-0",
                       }),
                       React.createElement("span", null, item.horario),
                     ),
@@ -1528,7 +1528,7 @@ Alcald\xEDa de Manizales`;
               { className: "relative flex-1 min-w-[220px]" },
               React.createElement(Search, {
                 className:
-                  "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2",
+                  "w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2",
               }),
               React.createElement("input", {
                 type: "text",
@@ -1900,11 +1900,33 @@ Alcald\xEDa de Manizales`;
             },
             React.createElement(
               "div",
-              { className: "flex items-center gap-3 flex-wrap" },
+              { className: "flex flex-col gap-1.5" },
               React.createElement(
                 "span",
                 { className: "font-bold text-[#0f172a]" },
                 "Clic en celda propia para ciclar estado \xB7 Borde punteado = Heredado del Padre",
+              ),
+              React.createElement(
+                "div",
+                {
+                  className:
+                    "flex items-center gap-3 flex-wrap text-[11px] font-medium text-slate-600",
+                },
+                ESTADO_CYCLE.map((k) => {
+                  const st = ESTADOS[k];
+                  return React.createElement(
+                    "span",
+                    { key: k, className: "inline-flex items-center gap-1" },
+                    React.createElement(
+                      "span",
+                      {
+                        className: `inline-flex w-4 h-4 items-center justify-center rounded border font-bold ${st.cellClass}`,
+                      },
+                      st.symbol,
+                    ),
+                    st.label,
+                  );
+                }),
               ),
             ),
             React.createElement(
@@ -2205,7 +2227,7 @@ Alcald\xEDa de Manizales`;
                     {
                       onClick: () => window.print(),
                       className:
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500",
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800",
                     },
                     React.createElement(Printer, { className: "w-3.5 h-3.5" }),
                     " Imprimir / PDF",
@@ -2297,7 +2319,7 @@ Alcald\xEDa de Manizales`;
                         },
                       }),
                     className:
-                      "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700",
+                      "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800",
                   },
                   React.createElement(Plus, { className: "w-4 h-4" }),
                   " Nuevo Expediente Maestro",
@@ -2578,7 +2600,7 @@ Alcald\xEDa de Manizales`;
                                   : x,
                               ),
                             ),
-                          className: `px-2 py-0.5 rounded-full font-bold border ${r.critical ? "bg-rose-100 text-rose-700 border-rose-300" : "bg-slate-100 text-slate-500 border-slate-200"}`,
+                          className: `px-2 py-0.5 rounded-full font-bold border ${r.critical ? "bg-rose-100 text-rose-700 border-rose-300" : "bg-slate-100 text-slate-600 border-slate-200"}`,
                         },
                         r.critical ? "BLOQUEANTE" : "Est\xE1ndar",
                       ),
@@ -2689,7 +2711,7 @@ Alcald\xEDa de Manizales`;
                       "span",
                       {
                         className:
-                          "px-3 py-1 rounded-lg font-bold bg-emerald-600 text-white",
+                          "px-3 py-1 rounded-lg font-bold bg-emerald-700 text-white",
                       },
                       "Funci\xF3n Hija: ",
                       activeDrawerChild!.fecha,
@@ -2957,7 +2979,7 @@ Alcald\xEDa de Manizales`;
                         {
                           key: m,
                           onClick: () => setReqFilterMode(m),
-                          className: `px-2.5 py-1 rounded font-semibold capitalize ${reqFilterMode === m ? "bg-white text-[#0f172a] shadow-sm" : "text-slate-500"}`,
+                          className: `px-2.5 py-1 rounded font-semibold capitalize ${reqFilterMode === m ? "bg-white text-[#0f172a] shadow-sm" : "text-slate-600"}`,
                         },
                         m,
                       ),
@@ -3609,7 +3631,7 @@ Alcald\xEDa de Manizales`;
                   showToast("Expediente maestro creado.");
                 },
                 className:
-                  "px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold",
+                  "px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold",
               },
               "Crear",
             ),
@@ -3662,7 +3684,7 @@ Alcald\xEDa de Manizales`;
                   showToast("Expediente eliminado.");
                 },
                 className:
-                  "px-3 py-1.5 rounded bg-rose-600 text-white text-xs font-bold",
+                  "px-3 py-1.5 rounded bg-rose-700 text-white text-xs font-bold",
               },
               "Eliminar",
             ),
@@ -3709,7 +3731,7 @@ Alcald\xEDa de Manizales`;
               {
                 onClick: handleRestoreBase,
                 className:
-                  "px-3 py-1.5 rounded bg-rose-600 text-white text-xs font-bold",
+                  "px-3 py-1.5 rounded bg-rose-700 text-white text-xs font-bold",
               },
               "Restaurar",
             ),

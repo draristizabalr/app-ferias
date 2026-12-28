@@ -101,7 +101,7 @@ export default function LoginPage() {
                 Usuario
               </span>
               <div className="relative mt-1.5">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   name="username"
                   type="text"
@@ -121,7 +121,7 @@ export default function LoginPage() {
                 Contraseña
               </span>
               <div className="relative mt-1.5">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   name="password"
                   type="password"

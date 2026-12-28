@@ -218,7 +218,7 @@ export const ESTADOS: Record<EstadoKey, EstadoInfo> = {
     key: "pendiente",
     label: "Pendiente",
     short: "Pend.",
-    activeBtn: "bg-rose-600 text-white border-rose-600",
+    activeBtn: "bg-rose-700 text-white border-rose-700",
     cellClass: "bg-rose-50 text-rose-700 hover:bg-rose-100 border-rose-200",
     symbol: "\u25CB",
   },
@@ -234,7 +234,7 @@ export const ESTADOS: Record<EstadoKey, EstadoInfo> = {
     key: "observaciones",
     label: "Con observaciones",
     short: "Obs.",
-    activeBtn: "bg-amber-500 text-white border-amber-500",
+    activeBtn: "bg-amber-700 text-white border-amber-700",
     cellClass: "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300",
     symbol: "!",
   },
@@ -242,7 +242,7 @@ export const ESTADOS: Record<EstadoKey, EstadoInfo> = {
     key: "aprobado",
     label: "Aprobado",
     short: "Aprob.",
-    activeBtn: "bg-emerald-600 text-white border-emerald-600",
+    activeBtn: "bg-emerald-700 text-white border-emerald-700",
     cellClass:
       "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border-emerald-300",
     symbol: "\u2713",
@@ -253,7 +253,7 @@ export const ESTADOS: Record<EstadoKey, EstadoInfo> = {
     short: "N/A",
     activeBtn: "bg-slate-600 text-white border-slate-600",
     cellClass:
-      "bg-slate-50 text-slate-400 hover:bg-slate-100 border-slate-200 line-through",
+      "bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200 line-through",
     symbol: "\u2014",
   },
 };
