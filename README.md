@@ -91,7 +91,9 @@ src/
   components/feria/
     FeriaApp.tsx         # componente cliente con toda la UI y la lógica de interacción
   lib/
-    db.ts                # singleton PrismaClient (DATABASE_URL o prisma/dev.db)
+    datasource.ts        # resolve url + authToken (DATABASE_URL/TURSO_*, fallback prisma/dev.db,
+                         # file: relativas resueltas al directorio del schema)
+    db.ts                # singleton PrismaClient sobre el driver adapter libSQL (@prisma/adapter-libsql)
     feria/               # dominio puro extraído del HTML legado
       types.ts           # modelo tipado (CatalogReq, MasterExp, ChildExp, Decreto...)
       constants.ts       # fechas, tipos de expediente, perfiles, estados, decreto
@@ -165,10 +167,63 @@ src/
 - `src/lib/ui/__tests__/design-tokens.test.ts`: regresión de tokens de diseño
   (escala tipográfica 12-30 px, radios/sombras unificados, sin tamaños arbitrarios
   ni utilidades heredadas, sin `.dark`, con `prefers-reduced-motion`) (5 tests).
-- Total: 47 tests
+- `src/lib/__tests__/db.test.ts`: resolución del datasource (default local
+  `prisma/dev.db`, URL de Turso con auth token por `DATABASE_URL`/`TURSO_*`, valores
+  vacíos tratados como no configurados; URL `file:` relativas resueltas contra
+  `prisma/` como hacía el conector SQLite de Prisma) (6 tests).
+- Total: 53 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
   estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
   restauración con `POST /api/state/reset`.
+
+## Despliegue en Vercel (Turso / libSQL)
+
+Vercel corre en funciones serverless con filesystem **de solo lectura**: un archivo
+`prisma/dev.db` local no persiste ni se despliega (`.gitignore` excluye `*.db`). La app
+usa el driver adapter **libSQL** de Prisma, así que en producción apunta a una base
+[Turso](https://turso.tech) (SQLite gestionado, mismo dialecto y mismo schema).
+
+1. Crear la base y obtener credenciales:
+
+   ```bash
+   turso db create app-ferias
+   turso db show app-ferias --url        # libsql://app-ferias-<org>.turso.io
+   turso db tokens create app-ferias     # auth token
+   ```
+
+2. Crear el schema en Turso desde tu máquina (una vez, o cuando cambie el schema):
+
+   ```bash
+   export DATABASE_URL="libsql://app-ferias-<org>.turso.io"
+   export DATABASE_AUTH_TOKEN="<token>"
+   bun run db:push    # prisma db push vía el adapter definido en prisma.config.ts
+   bun run db:seed    # opcional: siembra la base V13
+   ```
+
+   `prisma.config.ts` importa `dotenv/config`, así que el CLI de Prisma sigue
+   leyendo `DATABASE_URL` y `DATABASE_AUTH_TOKEN` de tu `.env`; también podés
+   exportarlas en la shell.
+
+3. Variables de entorno en Vercel (Project → Settings → Environment Variables):
+
+   | Variable              | Valor                                         |
+   | --------------------- | --------------------------------------------- |
+   | `DATABASE_URL`        | `libsql://app-ferias-<org>.turso.io`          |
+   | `DATABASE_AUTH_TOKEN` | token de Turso                                |
+   | `JWT_SECRET`          | secreto largo y aleatorio (obligatorio)       |
+   | `ADMIN_USERNAME`      | usuario del panel (opcional, default `admin`) |
+   | `ADMIN_PASSWORD`      | contraseña del panel (opcional)               |
+
+   Se aceptan también los nombres `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` (los que
+   inyecta la integración de Turso en Vercel) como fallback.
+
+4. Deploy: Vercel detecta Next.js y Bun (`bun.lock`); el `postinstall` corre
+   `prisma generate`. `@prisma/adapter-libsql`, `@libsql/client` y `libsql` están en
+   `serverExternalPackages` (`next.config.ts`) para que el módulo nativo se trace en vez
+   de intentar empaquetarse.
+
+El estado local de desarrollo no cambia: sin `DATABASE_URL` se sigue usando
+`prisma/dev.db`.
 
 ## App legada
 
