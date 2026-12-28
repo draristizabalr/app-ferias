@@ -56,6 +56,7 @@ import {
   makeReqs,
   resolveReqState,
 } from "@/lib/feria/logic";
+import { matchesAdminSearch } from "@/lib/feria/search";
 import { buildInitialCatalog, buildInitialDataset } from "@/lib/feria/seed";
 import type {
   CatalogReq,
@@ -319,6 +320,7 @@ export default function FeriaApp({
           if (res.status === 401) {
             clearStoredToken();
             router.replace("/login");
+            setSaveStatus("idle");
             throw new Error("401");
           }
           if (res.status === 409) throw new Error("409");
@@ -367,12 +369,10 @@ export default function FeriaApp({
       };
     });
   }, [masters, catalog]);
-  const adminFilteredMasters = React.useMemo(() => {
-    const q = adminSearch.toLowerCase();
-    return mastersComputed.filter((m) =>
-      `${m.nombre} ${m.escenario}`.toLowerCase().includes(q),
-    );
-  }, [mastersComputed, adminSearch]);
+  const adminFilteredMasters = React.useMemo(
+    () => mastersComputed.filter((m) => matchesAdminSearch(m, adminSearch)),
+    [mastersComputed, adminSearch],
+  );
   const getAgendaItemsForDate = React.useCallback(
     (dateStr: string): AgendaItem[] => {
       const items: AgendaItem[] = [];
@@ -556,24 +556,16 @@ export default function FeriaApp({
       return target ? [target] : mastersComputed;
     }
     if (activeTab === "admin") {
-      const q = adminSearch.trim().toLowerCase();
-      if (!q) return mastersComputed;
-      return mastersComputed.filter((m) => {
-        const hay =
-          `${m.nombre} ${m.escenario} ${m.metadatos?.radicadoGed ?? ""}`.toLowerCase();
-        return hay.includes(q);
-      });
+      return adminFilteredMasters;
     }
     return mastersComputed;
   }, [
     activeTab,
     agendaFilteredItems,
     maestrosFiltered,
-    filterTipo,
-    searchQuery,
     matrixRows,
     oficioTargetId,
-    adminSearch,
+    adminFilteredMasters,
     mastersComputed,
   ]);
   const kpis = React.useMemo(() => computeKpis(scopedMasters), [scopedMasters]);

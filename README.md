@@ -159,7 +159,13 @@ src/
   malformado, payload inválido, ids duplicados, `parentId` inconsistente, estados
   fuera del ciclo, falta de `If-Match` (428), `If-Match` vencido (409) y reset sin
   confirmación; `reset` restaura la semilla (12 tests).
-- Total: 37 tests
+- `src/lib/feria/__tests__/search.test.ts`: predicado único de búsqueda admin
+  (nombre, escenario, radicado GED, recorte de espacios, metadatos ausentes) que
+  comparten la tabla de Administración y sus KPIs contextuales (5 tests).
+- `src/lib/ui/__tests__/design-tokens.test.ts`: regresión de tokens de diseño
+  (escala tipográfica 12-30 px, radios/sombras unificados, sin tamaños arbitrarios
+  ni utilidades heredadas, sin `.dark`, con `prefers-reduced-motion`) (5 tests).
+- Total: 47 tests
 - Verificación manual en navegador headless: SSR con KPIs 84/78/0/145/0/5, cambio del
   estado del decreto desde la UI persistido en SQLite y visible tras recargar (SSR), y
   restauración con `POST /api/state/reset`.

@@ -211,6 +211,12 @@
   }
 }
 
+/*
+  Reducción de movimiento en tres capas intencionales:
+  1. Esta media query global neutraliza animaciones/transiciones de terceros.
+  2. .loading-spinner::after fuerza animation: none !important para el spinner.
+  3. En componentes, motion-safe:* sólo agrega animaciones sin preferencia.
+*/
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

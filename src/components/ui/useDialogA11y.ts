@@ -20,14 +20,13 @@ function getFocusableElements(dialog: HTMLElement): HTMLElement[] {
   const candidates = Array.from(
     dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
   );
-  const visible = candidates.filter((element) => {
+  return candidates.filter((element) => {
     if (element.hasAttribute("disabled")) return false;
     if (element.getAttribute("aria-hidden") === "true") return false;
     const style = window.getComputedStyle(element);
     if (style.display === "none" || style.visibility === "hidden") return false;
     return element.getClientRects().length > 0;
   });
-  return visible.length > 0 ? visible : candidates;
 }
 
 /**
@@ -38,7 +37,10 @@ function getFocusableElements(dialog: HTMLElement): HTMLElement[] {
 export function useDialogA11y(active: boolean, onClose: () => void) {
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const onCloseRef = React.useRef(onClose);
-  onCloseRef.current = onClose;
+
+  React.useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     if (!active) return;
@@ -50,8 +52,10 @@ export function useDialogA11y(active: boolean, onClose: () => void) {
         : null;
 
     const focusInitial = () => {
-      const preferred = dialog.querySelector<HTMLElement>("[data-autofocus]");
       const focusable = getFocusableElements(dialog);
+      const preferred = focusable.find((element) =>
+        element.hasAttribute("data-autofocus"),
+      );
       const target = preferred || focusable[0] || dialog;
       target.focus();
     };
